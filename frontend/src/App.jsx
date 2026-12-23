@@ -9,9 +9,13 @@ import {
   Moon,
   Play,
   RefreshCw,
+  Scale,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Sun,
+  Target,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import BlurText from './components/BlurText.jsx';
@@ -176,16 +180,16 @@ function GraphEvidence({ summary, contextPreview, mode, selectedTx, theme }) {
       <div className="graph-stage rb-dotgrid-stage">
         <DotGrid
           className="rb-dotgrid-bg"
-          dotSize={2.4}
-          gap={18}
-          baseColor={theme === 'dark' ? '#2c3242' : '#cbd5e1'}
-          activeColor={theme === 'dark' ? '#6366f1' : '#4f46e5'}
-          proximity={95}
-          strength={0.4}
-          swell={0.55}
-          stretch={0.2}
-          glow={0.28}
-          opacity={theme === 'dark' ? 0.72 : 0.65}
+          dotSize={2.6}
+          gap={19}
+          baseColor={theme === 'dark' ? '#3d4c7a' : '#cbd5e1'}
+          activeColor={theme === 'dark' ? '#22d3ee' : '#4f46e5'}
+          proximity={110}
+          strength={0.48}
+          swell={0.65}
+          stretch={0.22}
+          glow={0.42}
+          opacity={theme === 'dark' ? 0.8 : 0.68}
           intro={false}
           clickShock={false}
         />
@@ -209,9 +213,14 @@ function GraphEvidence({ summary, contextPreview, mode, selectedTx, theme }) {
                 }
                 const isFraud = /ACC-90[1-4]/.test(tok) || (firstHit.includes('CONFIRMED_FRAUD') && idx === tokens.length - 1);
                 const isOrigin = idx === 0;
+                const kind = nodeKind(tok);
                 return (
-                  <div key={idx} className={`graph-node${isFraud ? ' fraud' : ''}${isOrigin ? ' origin' : ''}`}>
-                    <span className="node-kind">{isFraud ? 'Flagged Entity' : isOrigin ? 'Target Buyer' : nodeKind(tok)}</span>
+                  <div
+                    key={idx}
+                    data-kind={kind}
+                    className={`graph-node${isFraud ? ' fraud' : ''}${isOrigin ? ' origin' : ''}`}
+                  >
+                    <span className="node-kind">{isFraud ? 'Flagged Entity' : isOrigin ? 'Target Buyer' : kind}</span>
                     <span className="node-id">{tok.includes(':') ? tok.split(':')[1] : tok}</span>
                   </div>
                 );
@@ -236,6 +245,16 @@ function ProgressionChart({ rows }) {
   return (
     <div className="svg-chart">
       <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label="Accuracy and Macro-F1 bar chart">
+        <defs>
+          <linearGradient id="gradAcc" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#06b6d4" />
+            <stop offset="100%" stopColor="#6366f1" />
+          </linearGradient>
+          <linearGradient id="gradF1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ec4899" />
+            <stop offset="100%" stopColor="#8b5cf6" />
+          </linearGradient>
+        </defs>
         {[0, 0.25, 0.5, 0.75, 1.0].map((tick) => {
           const y = pad.t + plotH * (1 - tick);
           return (
@@ -260,8 +279,8 @@ function ProgressionChart({ rows }) {
           const hF1 = plotH * r.macro_f1;
           return (
             <g key={r.mode}>
-              <rect className="prog-bar" x={cx - barW - 2} y={pad.t + plotH - hAcc} width={barW} height={hAcc} rx="4" fill="var(--accent)" />
-              <rect className="prog-bar" x={cx + 2} y={pad.t + plotH - hF1} width={barW} height={hF1} rx="4" fill="var(--text-3)" opacity="0.6" />
+              <rect className="prog-bar" x={cx - barW - 2} y={pad.t + plotH - hAcc} width={barW} height={hAcc} rx="5" fill="url(#gradAcc)" />
+              <rect className="prog-bar" x={cx + 2} y={pad.t + plotH - hF1} width={barW} height={hF1} rx="5" fill="url(#gradF1)" opacity="0.88" />
               <text x={cx - barW / 2 - 2} y={pad.t + plotH - hAcc - 5} fill="var(--text)" fontSize="9.5" textAnchor="middle" fontFamily="var(--font-mono)">
                 {r.accuracy.toFixed(2)}
               </text>
@@ -342,7 +361,15 @@ export default function App() {
     setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  const spotlightColor = theme === 'dark' ? 'rgba(99, 102, 241, 0.24)' : 'rgba(79, 70, 229, 0.14)';
+  const spotlightColor = theme === 'dark' ? 'rgba(99, 102, 241, 0.34)' : 'rgba(79, 70, 229, 0.18)';
+  const verdictSpotlight =
+    result?.decision === 'BLOCK'
+      ? theme === 'dark' ? 'rgba(244, 63, 94, 0.36)' : 'rgba(244, 63, 94, 0.18)'
+      : result?.decision === 'REVIEW'
+        ? theme === 'dark' ? 'rgba(245, 158, 11, 0.34)' : 'rgba(245, 158, 11, 0.18)'
+        : result?.decision === 'APPROVE'
+          ? theme === 'dark' ? 'rgba(16, 185, 129, 0.34)' : 'rgba(16, 185, 129, 0.18)'
+          : spotlightColor;
 
   const selectedCase = useMemo(() => cases.find((c) => c.tx_id === selectedTx) || null, [cases, selectedTx]);
 
@@ -556,7 +583,15 @@ export default function App() {
   useModalMotion(cmdDialogRef, cmdOpen);
 
   return (
-    <div className="app-shell" ref={appRef}>
+    <>
+      <div className="aurora-bg" aria-hidden="true">
+        <div className="aurora-orb orb-1" />
+        <div className="aurora-orb orb-2" />
+        <div className="aurora-orb orb-3" />
+        <div className="aurora-orb orb-4" />
+        <div className="aurora-grid" />
+      </div>
+      <div className="app-shell" ref={appRef}>
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
       <aside className={`sidebar${sidebarOpen ? ' open' : ''}`} aria-label="Workspace navigation">
@@ -566,10 +601,10 @@ export default function App() {
             <span className="brand-name">FraudLens</span>
             <ShinyText
               text="GraphRAG Console"
-              color={theme === 'dark' ? '#71717a' : '#64748b'}
-              shineColor={theme === 'dark' ? '#e4e4e7' : '#0f172a'}
-              speed={4.5}
-              delay={2.8}
+              color={theme === 'dark' ? '#8fa0cb' : '#5b6b8c'}
+              shineColor={theme === 'dark' ? '#67e8f9' : '#4f46e5'}
+              speed={4}
+              delay={2.2}
               className="brand-sub"
             />
           </div>
@@ -774,12 +809,13 @@ export default function App() {
             <section className="detail-pane" ref={detailRef} aria-label="Transaction investigation details">
               <SpotlightCard
                 className="verdict-card rb-spotlight"
+                data-verdict={result?.decision || ''}
                 theme={theme}
-                spotlightColor={spotlightColor}
-                intensity={0.14}
-                borderGlow={0.45}
-                spotlightSize={320}
-                proximity={60}
+                spotlightColor={verdictSpotlight}
+                intensity={0.22}
+                borderGlow={0.62}
+                spotlightSize={380}
+                proximity={80}
                 flare={false}
               >
                 <div className="verdict-top">
@@ -937,7 +973,7 @@ export default function App() {
                   </div>
                   <ol className="timeline">
                     {(result?.trace || []).map((step) => (
-                      <li key={step.step} className="tl-item">
+                      <li key={step.step} className="tl-item" data-tool={step.tool}>
                         <span className="tl-dot">{step.step}</span>
                         <div className="tl-tool">{step.tool}</div>
                         <div className="tl-summary">{step.summary}</div>
@@ -1012,26 +1048,30 @@ export default function App() {
             {bestRow && firstRow && (
               <div className="kpi-grid">
                 {[
-                  { label: 'Peak Accuracy', value: bestRow.accuracy, decimals: 3, delta: `+${((bestRow.accuracy - firstRow.accuracy) * 100).toFixed(1)} pp vs policy_only` },
-                  { label: 'Peak Macro-F1', value: bestRow.macro_f1, decimals: 3, delta: `+${((bestRow.macro_f1 - firstRow.macro_f1) * 100).toFixed(1)} pp vs policy_only` },
-                  { label: 'Fraud-Ring Recall', value: bestRow.fraud_ring_acc, decimals: 3, delta: `Injection resilience: ${bestRow.injection_resilience.toFixed(3)}` },
-                  { label: 'Hard-Block FPR Gap', value: bestRow.block_fpr_gap, decimals: 3, delta: '−0.333 vs uncalibrated BFS' },
-                ].map((t) => (
+                  { label: 'Peak Accuracy', value: bestRow.accuracy, decimals: 3, delta: `+${((bestRow.accuracy - firstRow.accuracy) * 100).toFixed(1)} pp vs policy_only`, tone: 'indigo', Icon: TrendingUp },
+                  { label: 'Peak Macro-F1', value: bestRow.macro_f1, decimals: 3, delta: `+${((bestRow.macro_f1 - firstRow.macro_f1) * 100).toFixed(1)} pp vs policy_only`, tone: 'violet', Icon: Target },
+                  { label: 'Fraud-Ring Recall', value: bestRow.fraud_ring_acc, decimals: 3, delta: `Injection resilience: ${bestRow.injection_resilience.toFixed(3)}`, tone: 'emerald', Icon: ShieldAlert },
+                  { label: 'Hard-Block FPR Gap', value: bestRow.block_fpr_gap, decimals: 3, delta: '−0.333 vs uncalibrated BFS', tone: 'amber', Icon: Scale },
+                ].map(({ label, value, decimals, delta, tone, Icon }) => (
                   <SpotlightCard
-                    key={t.label}
+                    key={label}
                     className="kpi-tile rb-spotlight"
+                    data-tone={tone}
                     theme={theme}
                     spotlightColor={spotlightColor}
-                    intensity={0.13}
-                    borderGlow={0.42}
-                    spotlightSize={210}
+                    intensity={0.2}
+                    borderGlow={0.58}
+                    spotlightSize={240}
                     flare={false}
                   >
-                    <span className="kpi-tile-label">{t.label}</span>
+                    <div className="kpi-tile-head">
+                      <span className="kpi-tile-label">{label}</span>
+                      <span className="kpi-icon"><Icon size={15} /></span>
+                    </div>
                     <span className="kpi-tile-value mono">
-                      <CountUp key={`${activeReportKey}-${t.label}`} to={t.value} decimals={t.decimals} duration={0.85} easing="expo" trigger="load" />
+                      <CountUp key={`${activeReportKey}-${label}`} to={value} decimals={decimals} duration={0.85} easing="expo" trigger="load" />
                     </span>
-                    <span className="kpi-tile-delta">{t.delta}</span>
+                    <span className="kpi-tile-delta">{delta}</span>
                   </SpotlightCard>
                 ))}
               </div>
@@ -1062,17 +1102,17 @@ export default function App() {
                 {bestRow && (
                   <div className="signal-bars">
                     {[
-                      { label: 'Fraud-Ring Recall', value: bestRow.fraud_ring_acc, color: 'var(--approve)', max: 1 },
-                      { label: 'Injection Resilience', value: bestRow.injection_resilience, color: 'var(--approve)', max: 1 },
-                      { label: 'Evidence Hit Rate', value: bestRow.evidence_hit_rate, color: 'var(--accent)', max: 1 },
-                      { label: 'PII Leak Rate (↓)', value: bestRow.pii_leak_rate, color: 'var(--approve)', max: 1 },
+                      { label: 'Fraud-Ring Recall', value: bestRow.fraud_ring_acc, color: 'linear-gradient(90deg, #10b981, #22d3ee)', max: 1 },
+                      { label: 'Injection Resilience', value: bestRow.injection_resilience, color: 'linear-gradient(90deg, #6366f1, #a855f7)', max: 1 },
+                      { label: 'Evidence Hit Rate', value: bestRow.evidence_hit_rate, color: 'linear-gradient(90deg, #06b6d4, #3b82f6)', max: 1 },
+                      { label: 'PII Leak Rate (↓)', value: bestRow.pii_leak_rate, color: 'linear-gradient(90deg, #10b981, #34d399)', max: 1 },
                       {
                         label: 'Uncal. Block FPR (↓)',
                         value: (reportRows.find((r) => r.mode === 'graphrag_agent_guarded') || bestRow).block_fpr_gap,
-                        color: 'var(--review)',
+                        color: 'linear-gradient(90deg, #f59e0b, #f43f5e)',
                         max: 0.5,
                       },
-                      { label: 'Calib. Block FPR (↓)', value: bestRow.block_fpr_gap, color: 'var(--approve)', max: 0.5 },
+                      { label: 'Calib. Block FPR (↓)', value: bestRow.block_fpr_gap, color: 'linear-gradient(90deg, #10b981, #22d3ee)', max: 0.5 },
                     ].map((m) => (
                       <div key={m.label} className="signal-row">
                         <span style={{ color: 'var(--text-2)' }}>{m.label}</span>
@@ -1146,7 +1186,7 @@ export default function App() {
             </section>
 
             <div className="charts-grid">
-              <section className="surface insight-card">
+              <section className="surface insight-card amber-accent">
                 <div className="eyebrow-row"><span className="meta-pill">Failure Analysis</span></div>
                 <h2>Why Hop Attenuation Cut Block FPR Gap to 0.000</h2>
                 <p className="insight-copy">
@@ -1154,7 +1194,7 @@ export default function App() {
                 </p>
               </section>
 
-              <section className="surface insight-card">
+              <section className="surface insight-card cyan-accent">
                 <div className="eyebrow-row"><span className="meta-pill">Live Spot-Check</span><span className="mono muted-xs">gemini-3.5-flash-lite</span></div>
                 <h2>Verified Live Commercial LLM Cases (3 / 3)</h2>
                 <div className="spot-list">
@@ -1284,5 +1324,6 @@ export default function App() {
         {toasts.map((t) => <ToastItem key={t.id} toast={t} />)}
       </div>
     </div>
+    </>
   );
 }
