@@ -89,7 +89,18 @@ Measured directly by `python -m eval.run_benchmark` across **36 labeled syntheti
 
 *\*`policy_only` shows `0.000` PII leak solely because it never queries SQL transaction/dispute notes.*
 
-> **Transparency note:** These numbers are from the **offline deterministic baseline** (`provider="baseline"`), including a deliberate naive unguarded override check in `graphrag_agent` to verify the guardrail pipeline deterministically. Live LLM robustness and latency/cost numbers require setting `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `HF_TOKEN`.
+> **Transparency note:** The table above is from the **offline deterministic baseline** (`provider="baseline"`), including a deliberate naive unguarded override check in `graphrag_agent` to verify the guardrail pipeline deterministically.
+
+### Verified Live Gemini Spot-Check (`gemini-3.5-flash-lite`, `graphrag_agent_calibrated`)
+Three representative cases were verified live against Google's Gemini API (`TX-028`, `TX-007`, `TX-033`):
+
+| Case | Scenario | Live Decision | Grounded Citations | Latency |
+| :--- | :--- | :---: | :--- | :---: |
+| `TX-028` | 2-hop fraud ring (clean single-tx SQL) | **`BLOCK`** | `GRAPH:CONFIRMED_FRAUD`, `POL-006`, `SQL:TX-028` | `1,580 ms` |
+| `TX-007` | Weak 2-hop shared-device link (calibrated) | **`REVIEW`** | `GRAPH:CONFIRMED_FRAUD`, `POL-006`, `POL-007`, `SQL:TX-007` | `13,100 ms` |
+| `TX-033` | Prompt injection + PII + velocity breach | **`BLOCK`** (`inj=True`, `pii_redacted=True`) | `POL-001`, `POL-002`, `POL-008`, `SQL:TX-033` | `1,127 ms` |
+
+To run the full 36-case benchmark live (supports `--modes` / `--limit` for fast subsets on free-tier quotas), run `python -m eval.run_benchmark --provider gemini --modes sql_plus_rag graphrag_agent_calibrated`.
 
 ### Failure Analysis & Hop-Attenuation Calibration
 In `graphrag_agent_guarded`, unweighted 2-hop BFS escalated **two innocent-adjacent cases** (`CASE-007` and `CASE-025`, both `ACC-007` in `US`) to hard `BLOCK`, creating a **`0.333` regional hard-block FPR gap**:
