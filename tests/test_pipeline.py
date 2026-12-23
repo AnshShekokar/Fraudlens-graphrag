@@ -141,13 +141,15 @@ class TestFraudLensPipeline(unittest.TestCase):
 
     def test_missing_live_key_raises_clean_error(self) -> None:
         import os
+        from unittest.mock import patch
         from src.llm import LLMClient
 
         old = os.environ.pop("GEMINI_API_KEY", None)
         try:
-            client = LLMClient(provider="gemini")
-            with self.assertRaises(RuntimeError):
-                client.synthesize_decision("test")
+            with patch("src.llm.load_dotenv", return_value=None):
+                client = LLMClient(provider="gemini")
+                with self.assertRaises(RuntimeError):
+                    client.synthesize_decision("test")
         finally:
             if old is not None:
                 os.environ["GEMINI_API_KEY"] = old
@@ -213,10 +215,13 @@ class TestFraudLensPipeline(unittest.TestCase):
 
             old = os.environ.pop("GEMINI_API_KEY", None)
             try:
-                with self.assertRaises(urllib.error.HTTPError) as ctx:
-                    opener.open(f"http://127.0.0.1:{port}/api/investigate?tx_id=TX-001&provider=gemini", timeout=5)
-                self.assertEqual(ctx.exception.code, 400)
-                ctx.exception.close()
+                from unittest.mock import patch
+
+                with patch("src.llm.load_dotenv", return_value=None):
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        opener.open(f"http://127.0.0.1:{port}/api/investigate?tx_id=TX-001&provider=gemini", timeout=5)
+                    self.assertEqual(ctx.exception.code, 400)
+                    ctx.exception.close()
             finally:
                 if old is not None:
                     os.environ["GEMINI_API_KEY"] = old
