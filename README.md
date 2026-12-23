@@ -34,10 +34,15 @@ flowchart LR
 ## Quickstart
 
 ### One-Click Interactive Dashboard (Windows)
-Double-click `Run_FraudLens.bat` (or run `python -m src.web_app --open`). Your browser opens at `http://127.0.0.1:8765` with:
-- **Live Investigator** (pick any of the 36 transactions, inspect the tool trace, 2-hop graph path, PII redaction, and compare `sql_plus_rag` vs. `graphrag_agent_guarded` vs. `graphrag_agent_calibrated` side by side)
-- **5-Way Ablation** (re-run the benchmark live with accuracy and hard-block FPR gap charts)
-- **Unit Tests** (run `unittest` directly from the UI)
+Double-click `Run_FraudLens.bat` (or run `python -m src.web_app --open`). Your browser opens at `http://127.0.0.1:8765`, serving a pre-built **React + React Bits** (`SpotlightCard`, `DecryptedText`, `CountUp`, `BlurText`, `ShinyText`, `DotGrid`, `Magnet`) console with zero Node runtime required:
+- **Case Queue & Live Investigator** (master–detail split view with live search/filters, `↑`/`↓` keyboard nav, `Ctrl+K` command palette, radial risk gauge, interactive WebGL2 `DotGrid` graph path, PII/injection highlighting, and 3-mode comparison)
+- **Ablation & Evals** (`CountUp` KPIs, SVG progression & safety charts, saved provider report tabs, failure analysis, and live spot-check card)
+- **System Tests** (parsed pass/fail rows + raw console output)
+
+To modify the React frontend during development:
+```bash
+cd frontend && npm install && npm run build   # rebuilds src/static/dist/
+```
 
 ### CLI Quickstart
 

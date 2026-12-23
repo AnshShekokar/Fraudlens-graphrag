@@ -176,17 +176,26 @@ class TestFraudLensPipeline(unittest.TestCase):
         try:
             html = opener.open(f"http://127.0.0.1:{port}/", timeout=5).read().decode("utf-8")
             self.assertIn("FraudLens", html)
-            self.assertIn("providerSelect", html)
-            self.assertIn("caseList", html)
-            self.assertIn("cmdBackdrop", html)
+            if 'id="root"' in html:
+                import re
 
-            for static_path, expected_marker in (
-                ("/static/styles.css", "--sidebar-w"),
-                ("/static/app.js", "runCompare"),
-                ("/static/favicon.svg", "<svg"),
-            ):
-                body = opener.open(f"http://127.0.0.1:{port}{static_path}", timeout=5).read().decode("utf-8")
-                self.assertIn(expected_marker, body)
+                assets = re.findall(r'/(assets/[^"\']+)', html)
+                self.assertGreaterEqual(len(assets), 2)
+                joined = ""
+                for asset in assets:
+                    joined += opener.open(f"http://127.0.0.1:{port}/{asset}", timeout=5).read().decode("utf-8")
+                self.assertIn("spotlight-card", joined)
+                self.assertIn("dot-grid", joined)
+                with self.assertRaises(urllib.error.HTTPError) as trav:
+                    opener.open(f"http://127.0.0.1:{port}/assets/../../src/llm.py", timeout=5)
+                self.assertIn(trav.exception.code, (403, 404))
+                trav.exception.close()
+            else:
+                self.assertIn("providerSelect", html)
+                self.assertIn("caseList", html)
+
+            fav = opener.open(f"http://127.0.0.1:{port}/static/favicon.svg", timeout=5).read().decode("utf-8")
+            self.assertIn("<svg", fav)
 
             cases_payload = json.loads(opener.open(f"http://127.0.0.1:{port}/api/cases", timeout=5).read().decode("utf-8"))
             self.assertEqual(len(cases_payload["cases"]), 36)

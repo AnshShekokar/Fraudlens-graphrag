@@ -12,6 +12,9 @@ env/
 # Generated local DB (reproducible via seed_data.py)
 data/*.db
 
+# Node dependencies (compiled bundle in src/static/dist is committed for zero-Node runtime)
+frontend/node_modules/
+
 # IDE / OS
 .vscode/
 .idea/

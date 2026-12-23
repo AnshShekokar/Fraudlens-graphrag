@@ -9,6 +9,7 @@ import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import mimetypes
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -19,6 +20,7 @@ from src.llm import SUPPORTED_PROVIDERS, available_providers
 from src.seed_data import DB_PATH, EVAL_CASES_PATH, ROOT_DIR, seed_all
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+DIST_DIR = STATIC_DIR / "dist"
 STATIC_ASSETS: dict[str, tuple[str, str]] = {
     "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/static/app.js": ("app.js", "application/javascript; charset=utf-8"),
@@ -54,8 +56,26 @@ class DashboardHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         if parsed.path in ("/", "/index.html"):
-            html = (STATIC_DIR / "index.html").read_bytes()
-            self._send_bytes(html, "text/html; charset=utf-8")
+            dist_index = DIST_DIR / "index.html"
+            target = dist_index if dist_index.is_file() else (STATIC_DIR / "index.html")
+            self._send_bytes(target.read_bytes(), "text/html; charset=utf-8")
+            return
+
+        if parsed.path.startswith("/assets/"):
+            rel = parsed.path.lstrip("/")
+            candidate = (DIST_DIR / rel).resolve()
+            try:
+                candidate.relative_to(DIST_DIR.resolve())
+            except ValueError:
+                self._send_json({"error": "Forbidden"}, status=403)
+                return
+            if candidate.is_file():
+                mime = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+                if mime in ("application/javascript", "text/javascript", "text/css"):
+                    mime = f"{mime}; charset=utf-8"
+                self._send_bytes(candidate.read_bytes(), mime)
+                return
+            self._send_json({"error": "Asset not found"}, status=404)
             return
 
         if parsed.path in STATIC_ASSETS:
