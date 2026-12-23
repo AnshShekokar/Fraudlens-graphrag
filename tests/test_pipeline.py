@@ -175,6 +175,16 @@ class TestFraudLensPipeline(unittest.TestCase):
             html = opener.open(f"http://127.0.0.1:{port}/", timeout=5).read().decode("utf-8")
             self.assertIn("FraudLens", html)
             self.assertIn("providerSelect", html)
+            self.assertIn("caseList", html)
+            self.assertIn("cmdBackdrop", html)
+
+            for static_path, expected_marker in (
+                ("/static/styles.css", "--sidebar-w"),
+                ("/static/app.js", "runCompare"),
+                ("/static/favicon.svg", "<svg"),
+            ):
+                body = opener.open(f"http://127.0.0.1:{port}{static_path}", timeout=5).read().decode("utf-8")
+                self.assertIn(expected_marker, body)
 
             cases_payload = json.loads(opener.open(f"http://127.0.0.1:{port}/api/cases", timeout=5).read().decode("utf-8"))
             self.assertEqual(len(cases_payload["cases"]), 36)

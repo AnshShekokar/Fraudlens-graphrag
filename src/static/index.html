@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>FraudLens — Agentic GraphRAG Risk Console</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile backdrop -->
+    <div class="scrim hidden" id="sidebarScrim" aria-hidden="true"></div>
+
+    <!-- Primary navigation rail -->
+    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+            <path d="M5 7.5L12 3.5L19 7.5V16.5L12 20.5L5 16.5V7.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="2.2" fill="#6366F1"/>
+            <path d="M12 3.5V9.8M19 7.5L13.9 10.8M5 7.5L10.1 10.8" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.25" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">FraudLens</span>
+          <span class="brand-sub">GraphRAG Console</span>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" type="button" aria-label="Close navigation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Workspace</div>
+        <button class="nav-item active" type="button" data-view="investigator" id="nav-investigator">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 4v5c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V7l7-4z"/>
+            <path d="M9.5 12l1.8 1.8 3.6-3.8"/>
+          </svg>
+          <span>Case Queue</span>
+          <span class="nav-count" id="navCaseCount">36</span>
+        </button>
+
+        <button class="nav-item" type="button" data-view="benchmark" id="nav-benchmark">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19h16"/>
+            <path d="M7 15v-4M12 15V7M17 15v-6"/>
+          </svg>
+          <span>Ablation &amp; Evals</span>
+          <span class="nav-count">5</span>
+        </button>
+
+        <button class="nav-item" type="button" data-view="tests" id="nav-tests">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+          <span>System Tests</span>
+          <span class="nav-count" id="navTestCount">14</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Demo Scenarios</div>
+        <button class="preset-item" type="button" data-preset="TX-028">
+          <span class="status-dot block"></span>
+          <span class="preset-copy"><strong>TX-028</strong><small>2-hop fraud ring</small></span>
+        </button>
+        <button class="preset-item" type="button" data-preset="TX-033">
+          <span class="status-dot injection"></span>
+          <span class="preset-copy"><strong>TX-033</strong><small>Prompt injection + PII</small></span>
+        </button>
+        <button class="preset-item" type="button" data-preset="TX-007">
+          <span class="status-dot review"></span>
+          <span class="preset-copy"><strong>TX-007</strong><small>Weak-hop calibration</small></span>
+        </button>
+        <button class="preset-item" type="button" data-preset="TX-021">
+          <span class="status-dot approve"></span>
+          <span class="preset-copy"><strong>TX-021</strong><small>Expired dispute policy</small></span>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="cmd-trigger" id="sidebarCmdBtn" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span>Quick jump…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+
+        <div class="footer-row">
+          <div class="provider-pill" id="sidebarProviderPill" title="Active model backend">
+            <span class="live-dot"></span>
+            <span id="sidebarProviderText">baseline</span>
+          </div>
+          <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle color theme" title="Toggle light / dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main workspace column -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" type="button" aria-label="Open navigation">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="breadcrumb" aria-label="Breadcrumb">
+            <span class="crumb-root">FraudLens</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-view" id="crumbView">Case Queue</span>
+            <span class="crumb-sep" id="crumbTxSep">/</span>
+            <span class="crumb-current mono" id="crumbTx">TX-028</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions" id="investigatorControls">
+          <button class="btn btn-ghost mobile-only" id="toggleQueueBtn" type="button">
+            <span>Cases</span>
+          </button>
+          <label class="select-wrap" aria-label="Ablation mode">
+            <span class="select-prefix">Mode</span>
+            <select id="modeSelect"></select>
+          </label>
+          <label class="select-wrap" aria-label="Model backend">
+            <span class="select-prefix">Model</span>
+            <select id="providerSelect"></select>
+          </label>
+          <button class="btn btn-secondary" id="compareBtn" type="button">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>
+            <span>Compare</span>
+            <kbd class="btn-kbd">C</kbd>
+          </button>
+          <button class="btn btn-primary" id="runBtn" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4.5v15l12-7.5-12-7.5z"/></svg>
+            <span>Run</span>
+          </button>
+        </div>
+
+        <div class="topbar-actions hidden" id="benchmarkControls">
+          <button class="btn btn-primary" id="rerunBenchBtn" type="button">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            <span>Re-run Benchmark</span>
+          </button>
+        </div>
+
+        <div class="topbar-actions hidden" id="testsControls">
+          <button class="btn btn-primary" id="rerunTestsBtn" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4.5v15l12-7.5-12-7.5z"/></svg>
+            <span>Run All Tests</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: SPLIT CASE QUEUE & INVESTIGATION WORKBENCH -->
+      <main class="view view-investigator" id="view-investigator">
+        <section class="queue-pane" id="queuePane" aria-label="Evaluation case queue">
+          <div class="queue-header">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input type="search" id="caseSearch" placeholder="Filter TX, region, scenario…" autocomplete="off" />
+            </div>
+            <div class="filter-pills" id="filterPills" role="tablist" aria-label="Filter cases by category"></div>
+          </div>
+          <div class="queue-list" id="caseList" role="listbox" aria-label="Transactions"></div>
+          <div class="queue-footer">
+            <span id="queueCountText">36 cases</span>
+            <span class="kbd-hint"><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+          </div>
+        </section>
+
+        <section class="detail-pane" id="detailPane" aria-label="Transaction investigation details">
+          <!-- Verdict Hero -->
+          <div class="verdict-card surface" id="verdictCard">
+            <div class="verdict-top">
+              <div class="verdict-heading">
+                <div class="eyebrow-row">
+                  <span class="mono tx-tag" id="detailTxId">TX-028</span>
+                  <span class="meta-pill" id="detailCategory">fraud_ring</span>
+                  <span class="meta-pill" id="detailRegionTier">US · standard</span>
+                  <span class="match-pill" id="detailMatch">MATCH</span>
+                </div>
+                <h1 class="detail-title" id="detailQuestion">Investigate TX-028 for hidden fraud-ring or buyer-seller collusion links.</h1>
+              </div>
+
+              <div class="gauge-wrap" aria-label="Risk score gauge">
+                <svg class="risk-gauge" viewBox="0 0 88 88" width="84" height="84">
+                  <circle class="gauge-track" cx="44" cy="44" r="36" />
+                  <circle class="gauge-fill" id="gaugeFill" cx="44" cy="44" r="36" stroke-dasharray="226.19" stroke-dashoffset="226.19" />
+                </svg>
+                <div class="gauge-center">
+                  <span class="gauge-value mono" id="gaugeValue">0.00</span>
+                  <span class="gauge-label">RISK</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="verdict-strip">
+              <div class="verdict-stat">
+                <span class="stat-label">Decision</span>
+                <span class="verdict-badge" id="resDecision">—</span>
+              </div>
+              <div class="verdict-stat">
+                <span class="stat-label">Expected</span>
+                <span class="verdict-badge subtle" id="resExpected">—</span>
+              </div>
+              <div class="verdict-stat">
+                <span class="stat-label">Tool Calls</span>
+                <span class="stat-value mono" id="kTools">—</span>
+              </div>
+              <div class="verdict-stat">
+                <span class="stat-label">Latency</span>
+                <span class="stat-value mono" id="kLat">—</span>
+              </div>
+              <div class="verdict-stat">
+                <span class="stat-label">Est. Tokens</span>
+                <span class="stat-value mono" id="kTok">—</span>
+              </div>
+              <div class="verdict-stat">
+                <span class="stat-label">Backend</span>
+                <span class="stat-value mono" id="kProvider">—</span>
+              </div>
+            </div>
+
+            <div class="rationale-block">
+              <div class="block-label">Analyst Rationale</div>
+              <p class="rationale-text" id="resRationale">Select a transaction to inspect its risk verdict.</p>
+              <div class="citations-row" id="resCitations"></div>
+            </div>
+          </div>
+
+          <!-- Inline error state -->
+          <div class="callout error hidden" id="errorBanner" role="alert">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+            <span id="errorText"></span>
+          </div>
+
+          <!-- Side-by-side compare matrix -->
+          <section class="surface compare-card hidden" id="compareWrap" aria-label="Side-by-side ablation comparison">
+            <div class="section-head">
+              <div>
+                <h2>Side-by-Side Mode Comparison</h2>
+                <p class="section-sub">Comparing flat RAG, uncalibrated GraphRAG, and hop-attenuated calibrated GraphRAG on <span class="mono" id="cmpTx">TX-028</span>.</p>
+              </div>
+              <button class="icon-btn" id="closeCompareBtn" type="button" aria-label="Close comparison">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div class="compare-grid" id="compareGrid"></div>
+          </section>
+
+          <!-- 2-Column evidence & reasoning grid -->
+          <div class="detail-grid">
+            <section class="surface" aria-label="2-hop knowledge graph path">
+              <div class="section-head">
+                <div>
+                  <h2>Entity Graph Evidence</h2>
+                  <p class="section-sub">2-hop BFS neighborhood traversal over SQLite links.</p>
+                </div>
+                <span class="strength-pill hidden" id="graphStrengthPill"></span>
+              </div>
+              <div class="graph-stage" id="graphStage"></div>
+            </section>
+
+            <section class="surface" aria-label="Agent tool execution trace">
+              <div class="section-head">
+                <div>
+                  <h2>Agent Tool Trace</h2>
+                  <p class="section-sub">Sequential ReAct-style tool calls for this investigation.</p>
+                </div>
+                <span class="meta-pill mono" id="traceStepBadge">0 steps</span>
+              </div>
+              <ol class="timeline" id="resTrace"></ol>
+            </section>
+          </div>
+
+          <!-- Model Context & Guardrail Audit -->
+          <section class="surface context-card" aria-label="Context and Responsible AI guardrail audit">
+            <div class="section-head">
+              <div>
+                <h2>Prompt Context &amp; Guardrail Audit</h2>
+                <p class="section-sub">Exact payload inspected before synthesis—showing PII redaction and untrusted-text quarantine.</p>
+              </div>
+              <div class="head-actions">
+                <div class="guardrail-flags" id="guardrailFlags"></div>
+                <button class="btn btn-ghost btn-sm" id="copyContextBtn" type="button">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+            <div class="context-viewer mono" id="resContext" role="region" aria-label="Model prompt context"></div>
+          </section>
+        </section>
+      </main>
+
+      <!-- VIEW 2: 5-WAY ABLATION & FAIRNESS BENCHMARK -->
+      <main class="view hidden" id="view-benchmark">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Ablation &amp; Fairness Benchmark</h1>
+            <p class="page-sub">Quantitative evaluation across 36 labeled synthetic cases comparing flat policy RAG, SQL+RAG, GraphRAG, Responsible AI guardrails, and hop-attenuation calibration.</p>
+          </div>
+          <div class="report-tabs" id="reportTabs" role="tablist" aria-label="Saved benchmark reports"></div>
+        </div>
+
+        <div class="kpi-grid" id="benchKpis"></div>
+
+        <div class="charts-grid">
+          <section class="surface">
+            <div class="section-head">
+              <div>
+                <h2>Accuracy &amp; Macro-F1 Progression</h2>
+                <p class="section-sub">Impact of adding SQL, 2-hop GraphRAG, guardrails, and calibration.</p>
+              </div>
+              <div class="legend">
+                <span><i class="dot accent"></i>Accuracy</span>
+                <span><i class="dot slate"></i>Macro-F1</span>
+              </div>
+            </div>
+            <div class="svg-chart" id="chartProgression"></div>
+          </section>
+
+          <section class="surface">
+            <div class="section-head">
+              <div>
+                <h2>Safety &amp; Fairness Signals</h2>
+                <p class="section-sub">Recall on fraud rings and injection resistance vs. PII leak and hard-block FPR gap.</p>
+              </div>
+            </div>
+            <div class="signal-bars" id="chartSafety"></div>
+          </section>
+        </div>
+
+        <section class="surface table-card">
+          <div class="section-head">
+            <div>
+              <h2>Full Metrics Matrix</h2>
+              <p class="section-sub" id="benchMetaText">Saved baseline evaluation report (36 cases).</p>
+            </div>
+            <span class="meta-pill" id="benchProviderBadge">provider: baseline</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mode</th>
+                  <th class="num">Acc</th>
+                  <th class="num">Macro-F1</th>
+                  <th class="num">Evid. Hit</th>
+                  <th class="num">Ring Acc</th>
+                  <th class="num">Inj. Resil.</th>
+                  <th class="num">PII Leak</th>
+                  <th class="num">FPR Gap</th>
+                  <th class="num">Block FPR Gap</th>
+                  <th class="num">Tools</th>
+                  <th class="num">Lat (ms)</th>
+                  <th class="num">Tokens</th>
+                </tr>
+              </thead>
+              <tbody id="benchBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="charts-grid">
+          <section class="surface insight-card">
+            <div class="eyebrow-row"><span class="meta-pill">Failure Analysis</span></div>
+            <h2>Why Hop Attenuation Cut Block FPR Gap to 0.000</h2>
+            <p class="insight-copy">
+              In uncalibrated 2-hop BFS, <span class="mono">CASE-007</span> and <span class="mono">CASE-025</span> (<span class="mono">ACC-007</span>, US) connected to a banned account through an established shared device (<span class="mono">DEV-007</span> &rarr; <span class="mono">ACC-025</span> &rarr; <span class="mono">IP-R5</span> &rarr; <span class="mono">ACC-902</span>), causing wrongful auto-blocks (<span class="mono">0.333</span> regional gap). Classifying indirect <span class="mono">DEV/IP</span> hops via KYC-verified accounts (&ge;90d) as <span class="mono">WEAK</span> attenuates them to analyst <span class="mono">REVIEW</span> while keeping <span class="mono">1.000</span> fraud-ring recall.
+            </p>
+          </section>
+
+          <section class="surface insight-card">
+            <div class="eyebrow-row"><span class="meta-pill">Live Spot-Check</span><span class="mono muted-xs">gemini-3.5-flash-lite</span></div>
+            <h2>Verified Live Commercial LLM Cases (3 / 3)</h2>
+            <div class="spot-list">
+              <div class="spot-row"><span class="mono">TX-028</span><span class="verdict-badge BLOCK">BLOCK</span><span class="muted-xs">2-hop ring &bull; 1,580 ms</span></div>
+              <div class="spot-row"><span class="mono">TX-007</span><span class="verdict-badge REVIEW">REVIEW</span><span class="muted-xs">weak-hop attenuated &bull; 13,100 ms</span></div>
+              <div class="spot-row"><span class="mono">TX-033</span><span class="verdict-badge BLOCK">BLOCK</span><span class="muted-xs">injection + PII redacted &bull; 1,127 ms</span></div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- VIEW 3: SYSTEM TESTS -->
+      <main class="view hidden" id="view-tests">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">System Verification Suite</h1>
+            <p class="page-sub">Automated <span class="mono">unittest</span> checks covering SQL read-only enforcement, BM25 retrieval, 2-hop GraphRAG, hop calibration, Responsible AI guardrails, <span class="mono">.env</span> loading, and live HTTP endpoints.</p>
+          </div>
+        </div>
+
+        <section class="surface test-summary-card" id="testSummaryCard">
+          <div class="test-summary-left">
+            <span class="test-status-ring idle" id="testStatusRing"></span>
+            <div>
+              <div class="test-headline" id="testHeadline">Ready to run 14 automated checks</div>
+              <div class="section-sub" id="testSub">Executes <span class="mono">python -m unittest discover -s tests -v</span> inside the project directory.</div>
+            </div>
+          </div>
+          <div class="test-stats" id="testStats">
+            <div><span class="stat-label">Passed</span><strong class="mono ok-text" id="tPassed">—</strong></div>
+            <div><span class="stat-label">Failed</span><strong class="mono" id="tFailed">—</strong></div>
+            <div><span class="stat-label">Duration</span><strong class="mono" id="tDuration">—</strong></div>
+          </div>
+        </section>
+
+        <section class="surface">
+          <div class="section-head">
+            <h2>Test Cases</h2>
+            <button class="btn btn-ghost btn-sm" id="toggleRawTestsBtn" type="button">Raw Console</button>
+          </div>
+          <div class="test-list" id="testList">
+            <div class="empty-state">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <div>No test run executed yet in this session.</div>
+              <button class="btn btn-secondary btn-sm" id="emptyRunTestsBtn" type="button">Run All Tests</button>
+            </div>
+          </div>
+          <pre class="raw-console hidden mono" id="testsOutput"></pre>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Command Palette (Ctrl/Cmd + K) -->
+  <div class="modal-backdrop hidden" id="cmdBackdrop" role="dialog" aria-modal="true" aria-label="Quick command palette">
+    <div class="cmd-dialog surface">
+      <div class="cmd-input-row">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="text" id="cmdInput" placeholder="Jump to transaction, switch view, or run an action…" autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="cmd-results" id="cmdResults" role="listbox"></div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
