@@ -68,7 +68,20 @@ class LLMClient:
             ],
         }
         body = self._post_json(url, payload, headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
-        return json.loads(body["choices"][0]["message"]["content"])
+        return self._parse_json_lenient(body["choices"][0]["message"]["content"])
+
+    @staticmethod
+    def _parse_json_lenient(raw: str) -> dict[str, Any]:
+        """Strip optional markdown code fences returned by some open-source models."""
+        text = raw.strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            text = "\n".join(lines).strip()
+        return json.loads(text)
 
     @staticmethod
     def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:

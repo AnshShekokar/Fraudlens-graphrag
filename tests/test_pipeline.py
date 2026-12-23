@@ -81,6 +81,14 @@ class TestFraudLensPipeline(unittest.TestCase):
         strong_ring = self.agent.investigate("TX-028", "Investigate TX-028", mode="graphrag_agent_calibrated")
         self.assertEqual(strong_ring["decision"], "BLOCK")
 
+    def test_lenient_llm_json_parsing(self) -> None:
+        from src.llm import LLMClient
+
+        fenced = '```json\n{"decision": "BLOCK", "rationale": "ring", "citations": ["POL-006"]}\n```'
+        parsed = LLMClient._parse_json_lenient(fenced)
+        self.assertEqual(parsed["decision"], "BLOCK")
+        self.assertEqual(parsed["citations"], ["POL-006"])
+
 
 if __name__ == "__main__":
     unittest.main()

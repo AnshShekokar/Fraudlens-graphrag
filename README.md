@@ -33,6 +33,14 @@ flowchart LR
 
 ## Quickstart
 
+### One-Click Interactive Dashboard (Windows)
+Double-click `Run_FraudLens.bat` (or run `python -m src.web_app --open`). Your browser opens at `http://127.0.0.1:8765` with:
+- **Live Investigator** (pick any of the 36 transactions, inspect the tool trace, 2-hop graph path, PII redaction, and compare `sql_plus_rag` vs. `graphrag_agent_guarded` vs. `graphrag_agent_calibrated` side by side)
+- **5-Way Ablation** (re-run the benchmark live with accuracy and hard-block FPR gap charts)
+- **Unit Tests** (run `unittest` directly from the UI)
+
+### CLI Quickstart
+
 ```bash
 # 1. Seed the reproducible synthetic database, policies, and 36 labeled eval cases
 python -m src.seed_data
@@ -103,8 +111,10 @@ fraudlens-graphrag/
 │   ├── tools.py         # Read-only SQLite tool, BM25 Policy RAG, 2-hop GraphRAG, risk scorer
 │   ├── guardrails.py    # PII redaction, prompt-injection quarantine, SQL safety, citation verifier
 │   ├── llm.py           # Pluggable baseline / Gemini / OpenAI-compatible / Hugging Face client
-│   ├── agent.py         # Transparent 4-mode tool-calling investigation agent
+│   ├── agent.py         # Transparent 5-mode tool-calling investigation agent
+│   ├── web_app.py       # Zero-dependency local web dashboard (http://127.0.0.1:8765)
 │   └── api.py           # Optional FastAPI /investigate endpoint
+├── Run_FraudLens.bat    # One-click Windows launcher that opens the dashboard in browser
 ├── eval/
 │   └── run_benchmark.py # 4-way ablation, Responsible AI safety metrics, regional FPR slice
 ├── tests/
