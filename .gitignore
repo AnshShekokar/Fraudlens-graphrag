@@ -1,0 +1,19 @@
+# Python & artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Local secrets
+.env
+
+# Generated local DB (reproducible via seed_data.py)
+data/*.db
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

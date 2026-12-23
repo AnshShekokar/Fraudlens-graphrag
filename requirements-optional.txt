@@ -1,0 +1,11 @@
+# Core package (`src/`, `eval/`, `tests/`, `run_demo.py`) uses Python stdlib ONLY.
+# Install these optional extras when running the FastAPI service, dense embeddings, or external eval suites.
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pydantic>=2.9.0
+pytest>=8.3.0
+# Optional dense retrieval / Hugging Face / LLM eval extras:
+# torch>=2.4.0
+# sentence-transformers>=3.0.0
+# ragas>=0.2.0
+# deepeval>=2.0.0

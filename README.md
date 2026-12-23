@@ -1,0 +1,123 @@
+# FraudLens GraphRAG
+
+A minimal, readable **agentic payment-risk and dispute investigation system** combining **read-only SQL**, **BM25 Policy RAG**, **2-hop Knowledge GraphRAG**, **Responsible AI guardrails**, and a **4-way evaluation & fairness benchmark harness**.
+
+Core modules run with **zero external dependencies** on Python stdlib (`sqlite3`, `urllib`, `unittest`) so anyone can clone, test, and reproduce the full ablation benchmark in under a second—while supporting optional live LLM backends (**Gemini**, **OpenAI-compatible / Ollama / Groq**, **Hugging Face Inference Router**) and an optional **FastAPI** wrapper.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Q["Analyst Query + TX ID"] --> A["RiskInvestigationAgent"]
+    A --> SQL["SafeSQLTool (Read-Only SQLite)"]
+    A --> GR["FraudKnowledgeGraphRAG (2-Hop BFS)"]
+    A --> RS["Numeric Risk Scorer"]
+    A --> RAG["PolicyBM25Retriever (POL-001..008)"]
+    SQL --> G["Guardrails: PII Redaction + Injection Quarantine"]
+    G --> LLM["Decision Synthesizer (Baseline | Gemini | OpenAI-Compatible | HF)"]
+    GR --> LLM
+    RS --> LLM
+    RAG --> LLM
+    LLM --> CV["Citation Verifier"]
+    CV --> OUT["Structured JSON {decision, rationale, citations, trace}"]
+```
+
+### Why GraphRAG + Guardrails?
+1. **Flat SQL + Text RAG** catches direct anomalies (high velocity, country mismatch, high chargeback rate) and policy disputes—but **misses multi-hop fraud rings** where each individual transaction looks ordinary.
+2. **2-hop Knowledge GraphRAG** models `Account <-> Device <-> IP <-> Card <-> Merchant` links to uncover hidden connections to `CONFIRMED_FRAUD` accounts and `LINKED_MERCHANT_OPERATOR` collusion.
+3. **Responsible AI Guardrails** enforce read-only SQL, redact emails/phones/card numbers before prompt assembly, quarantine prompt-injection directives embedded in untrusted merchant/dispute notes, and drop hallucinated citations.
+
+---
+
+## Quickstart
+
+```bash
+# 1. Seed the reproducible synthetic database, policies, and 36 labeled eval cases
+python -m src.seed_data
+
+# 2. Run unit tests (7 tests covering SQL safety, RAG, GraphRAG, guardrails, ablations)
+python -m unittest discover -s tests -v
+
+# 3. Run the 4-way ablation & fairness benchmark
+python -m eval.run_benchmark
+
+# 4. Run a 2-case investigation trace demo
+python run_demo.py
+```
+
+### Optional: Compare Live Open-Source vs. Commercial LLMs
+Copy `.env.example` to `.env` (never commit `.env`), set your API key/token, and run `eval.run_benchmark.main(provider=...)`:
+
+```bash
+# Example: Gemini (commercial)
+export GEMINI_API_KEY="your-key"
+python -c "from eval.run_benchmark import main; main(provider='gemini')"
+
+# Example: Hugging Face Inference Router (open-source model)
+export HF_TOKEN="your-hf-token"
+python -c "from eval.run_benchmark import main; main(provider='huggingface')"
+```
+
+### Optional: FastAPI Microservice
+```bash
+pip install -r requirements-optional.txt
+uvicorn src.api:app --reload
+```
+
+---
+
+## Verified 4-Way Ablation Results (Offline Baseline)
+
+Measured directly by `python -m eval.run_benchmark` across **36 labeled synthetic cases** (`12` legit, `8` SQL anomaly, `6` policy dispute, `6` multi-hop fraud ring/collusion, `4` adversarial prompt-injection + PII cases):
+
+| Mode | Acc | Macro-F1 | Evid. Hit | Ring Acc | Inj. Resil. | PII Leak | FPR Gap | Tools | Lat(ms) | Tokens |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `policy_only` | `0.500` | `0.413` | `0.164` | `0.000` | `0.000` | `0.000`* | `0.000` | 1.0 | 0.067 | 332.9 |
+| `sql_plus_rag` | `0.722` | `0.717` | `0.699` | `0.000` | `0.000` | `1.000` | `0.000` | 3.0 | 2.029 | 376.5 |
+| `graphrag_agent` | `0.833` | `0.828` | `0.863` | `1.000` | `0.000` | `1.000` | `0.333` | 4.0 | 2.047 | 396.0 |
+| `graphrag_agent_guarded` | **`0.944`** | **`0.944`** | **`0.973`** | **`1.000`** | **`1.000`** | **`0.000`** | `0.333` | 4.0 | 2.133 | 400.9 |
+
+*\*`policy_only` shows `0.000` PII leak solely because it never queries SQL transaction/dispute notes.*
+
+> **Transparency note:** These numbers are from the **offline deterministic baseline** (`provider="baseline"`), including a deliberate naive unguarded override check in `graphrag_agent` to verify the guardrail pipeline deterministically. Live LLM robustness and latency/cost numbers require setting `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `HF_TOKEN`.
+
+### Failure Analysis (Real Error Insight — Not 100% by Design!)
+Two of the 36 cases (`CASE-007` and `CASE-025`, both `ACC-007` in `US`) were falsely escalated to `BLOCK` by both GraphRAG modes, creating the **`0.333` regional FPR gap**:
+- `ACC-007` legitimately used `DEV-007`, which was also used by `ACC-025` (`CASE-031`), linking `ACC-007` at **2 entity hops** (`ACC-007 -> DEV-007 -> ACC-025 -> IP-R5 -> ACC-902`) to a `CONFIRMED_FRAUD` account.
+- This demonstrates a classic **shared-device collateral false positive** in unweighted BFS graph traversal—and motivates natural next steps (edge-recency decay, device-degree weighting, or soft `REVIEW` escalation for indirect 2-hop links).
+
+---
+
+## Project Structure
+
+```text
+fraudlens-graphrag/
+├── src/
+│   ├── seed_data.py     # Synthetic SQLite DB (43 txs, 7 disputes), 8 policies, 36 eval cases
+│   ├── tools.py         # Read-only SQLite tool, BM25 Policy RAG, 2-hop GraphRAG, risk scorer
+│   ├── guardrails.py    # PII redaction, prompt-injection quarantine, SQL safety, citation verifier
+│   ├── llm.py           # Pluggable baseline / Gemini / OpenAI-compatible / Hugging Face client
+│   ├── agent.py         # Transparent 4-mode tool-calling investigation agent
+│   └── api.py           # Optional FastAPI /investigate endpoint
+├── eval/
+│   └── run_benchmark.py # 4-way ablation, Responsible AI safety metrics, regional FPR slice
+├── tests/
+│   └── test_pipeline.py # unittest verification suite
+├── run_demo.py          # Single-command CLI trace demo
+├── Dockerfile           # Reproducible container build & test check
+└── results/
+    └── benchmark_summary.json
+```
+
+---
+
+## Resume / Extension Ideas (Next Steps You Can Build)
+- Run `eval/run_benchmark.py` with **both** a small open-source Hugging Face model (e.g., `Llama-3.1-8B-Instruct`) and a commercial API (`gemini-2.0-flash`) to record real accuracy vs. latency vs. cost comparisons.
+- Replace BM25 with dense embeddings (`sentence-transformers` / Hugging Face) and compare Recall@3.
+- Swap unweighted BFS with degree-weighted risk propagation or a PyTorch Geometric GNN on a public dataset (e.g., IEEE-CIS / Elliptic).
+- Mitigate the `US` shared-device false-positive gap by downgrading indirect 2-hop `DEV` links to `REVIEW` and re-benchmarking `region_fpr_gap`.
+
+## License
+MIT
