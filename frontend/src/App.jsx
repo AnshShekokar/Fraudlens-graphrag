@@ -21,6 +21,17 @@ import DotGrid from './components/DotGrid.jsx';
 import Magnet from './components/Magnet.jsx';
 import ShinyText from './components/ShinyText.jsx';
 import SpotlightCard from './components/SpotlightCard.jsx';
+import {
+  animateRiskGauge,
+  pulseElement,
+  useAppBootMotion,
+  useBenchmarkMotion,
+  useCompareMotion,
+  useInvestigationMotion,
+  useModalMotion,
+  useTestsMotion,
+  useToastMotion,
+} from './lib/motion.js';
 
 const CAT_COLORS = {
   fraud_ring: '#ef4444',
@@ -77,13 +88,18 @@ function renderContextTokens(raw) {
   });
 }
 
+function ToastItem({ toast }) {
+  const ref = useToastMotion();
+  return <div ref={ref} className={`toast ${toast.kind}`}>{toast.message}</div>;
+}
+
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-        <path d="M5 7.5L12 3.5L19 7.5V16.5L12 20.5L5 16.5V7.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        <circle cx="12" cy="12" r="2.2" fill="#6366F1" />
-        <path d="M12 3.5V9.8M19 7.5L13.9 10.8M5 7.5L10.1 10.8" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1.25" strokeLinecap="round" />
+        <path className="brand-draw" d="M5 7.5L12 3.5L19 7.5V16.5L12 20.5L5 16.5V7.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle className="brand-dot" cx="12" cy="12" r="2.2" fill="#6366F1" style={{ transformOrigin: '12px 12px' }} />
+        <path className="brand-draw" d="M12 3.5V9.8M19 7.5L13.9 10.8M5 7.5L10.1 10.8" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1.25" strokeLinecap="round" />
       </svg>
     </span>
   );
@@ -93,18 +109,29 @@ function RiskGauge({ score }) {
   const r = 36;
   const circ = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(1, Number(score) || 0));
+  const targetOffset = circ * (1 - clamped);
+  const circleRef = useRef(null);
+  const prevOffsetRef = useRef(circ);
+
+  useEffect(() => {
+    const anim = animateRiskGauge(circleRef.current, prevOffsetRef.current, targetOffset);
+    prevOffsetRef.current = targetOffset;
+    return () => anim?.pause?.();
+  }, [targetOffset]);
+
   const strokeColor = clamped >= 0.7 ? 'var(--block)' : clamped >= 0.3 ? 'var(--review)' : 'var(--approve)';
   return (
     <div className="gauge-wrap" aria-label={`Risk score ${clamped.toFixed(2)}`}>
       <svg className="risk-gauge" viewBox="0 0 88 88" width="84" height="84">
         <circle className="gauge-track" cx="44" cy="44" r={r} />
         <circle
+          ref={circleRef}
           className="gauge-fill"
           cx="44"
           cy="44"
           r={r}
           strokeDasharray={circ}
-          strokeDashoffset={(circ * (1 - clamped)).toFixed(2)}
+          strokeDashoffset={circ}
           style={{ stroke: strokeColor }}
         />
       </svg>
@@ -233,8 +260,8 @@ function ProgressionChart({ rows }) {
           const hF1 = plotH * r.macro_f1;
           return (
             <g key={r.mode}>
-              <rect x={cx - barW - 2} y={pad.t + plotH - hAcc} width={barW} height={hAcc} rx="4" fill="var(--accent)" />
-              <rect x={cx + 2} y={pad.t + plotH - hF1} width={barW} height={hF1} rx="4" fill="var(--text-3)" opacity="0.6" />
+              <rect className="prog-bar" x={cx - barW - 2} y={pad.t + plotH - hAcc} width={barW} height={hAcc} rx="4" fill="var(--accent)" />
+              <rect className="prog-bar" x={cx + 2} y={pad.t + plotH - hF1} width={barW} height={hF1} rx="4" fill="var(--text-3)" opacity="0.6" />
               <text x={cx - barW / 2 - 2} y={pad.t + plotH - hAcc - 5} fill="var(--text)" fontSize="9.5" textAnchor="middle" fontFamily="var(--font-mono)">
                 {r.accuracy.toFixed(2)}
               </text>
@@ -292,6 +319,13 @@ export default function App() {
   const cmdInputRef = useRef(null);
 
   const [toasts, setToasts] = useState([]);
+
+  const appRef = useRef(null);
+  const detailRef = useRef(null);
+  const compareRef = useRef(null);
+  const benchmarkRef = useRef(null);
+  const testsRef = useRef(null);
+  const cmdDialogRef = useRef(null);
 
   const addToast = useCallback((message, kind = 'ok') => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -512,9 +546,17 @@ export default function App() {
   const graphSummary = result?.trace?.find((s) => s.tool === 'graph_lookup')?.summary || '';
   const matched = result && selectedCase ? result.decision === selectedCase.expected_decision : true;
   const crumbLabels = { investigator: 'Case Queue', benchmark: 'Ablation & Evals', tests: 'System Tests' };
+  const resultAnimKey = result ? `${result.tx_id}-${result.mode}-${result.provider}-${result.decision}` : '';
+
+  useAppBootMotion(appRef);
+  useInvestigationMotion(detailRef, view === 'investigator' ? resultAnimKey : '');
+  useCompareMotion(compareRef, compareOpen, compareLoading, compareItems.length);
+  useBenchmarkMotion(benchmarkRef, view === 'benchmark' ? activeReportKey : '', view === 'benchmark' ? reportRows.length : 0);
+  useTestsMotion(testsRef, view === 'tests' ? testState.status : 'idle', testState.rows.length);
+  useModalMotion(cmdDialogRef, cmdOpen);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" ref={appRef}>
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
       <aside className={`sidebar${sidebarOpen ? ' open' : ''}`} aria-label="Workspace navigation">
@@ -558,7 +600,7 @@ export default function App() {
         <div className="nav-group">
           <div className="nav-label">Demo Scenarios</div>
           {DEMO_PRESETS.map((p) => (
-            <button key={p.tx} className="preset-item" type="button" onClick={() => { switchView('investigator'); selectTx(p.tx); }}>
+            <button key={p.tx} className="preset-item" type="button" onClick={(e) => { pulseElement(e.currentTarget, 0.975); switchView('investigator'); selectTx(p.tx); }}>
               <span className={`status-dot ${p.dot}`} />
               <span className="preset-copy">
                 <strong>{p.tx}</strong>
@@ -690,7 +732,7 @@ export default function App() {
                         role="tab"
                         aria-selected={filter === f.id}
                         className={`pill-btn${filter === f.id ? ' active' : ''}`}
-                        onClick={() => setFilter(f.id)}
+                        onClick={(e) => { pulseElement(e.currentTarget, 0.95); setFilter(f.id); }}
                       >
                         {f.label} {count}
                       </button>
@@ -729,7 +771,7 @@ export default function App() {
               </div>
             </section>
 
-            <section className="detail-pane" aria-label="Transaction investigation details">
+            <section className="detail-pane" ref={detailRef} aria-label="Transaction investigation details">
               <SpotlightCard
                 className="verdict-card rb-spotlight"
                 theme={theme}
@@ -820,7 +862,7 @@ export default function App() {
               )}
 
               {compareOpen && (
-                <section className="surface compare-card" aria-label="Side-by-side ablation comparison">
+                <section className="surface compare-card" ref={compareRef} aria-label="Side-by-side ablation comparison">
                   <div className="section-head">
                     <div>
                       <h2>Side-by-Side Mode Comparison</h2>
@@ -945,7 +987,7 @@ export default function App() {
 
         {/* VIEW 2: 5-WAY ABLATION & FAIRNESS BENCHMARK */}
         {view === 'benchmark' && (
-          <main className="view">
+          <main className="view" ref={benchmarkRef}>
             <div className="page-head">
               <div>
                 <h1 className="page-title">
@@ -1127,7 +1169,7 @@ export default function App() {
 
         {/* VIEW 3: SYSTEM TESTS */}
         {view === 'tests' && (
-          <main className="view">
+          <main className="view" ref={testsRef}>
             <div className="page-head">
               <div>
                 <h1 className="page-title">
@@ -1200,7 +1242,7 @@ export default function App() {
       {/* Command Palette */}
       {cmdOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Quick command palette" onClick={(e) => { if (e.target === e.currentTarget) setCmdOpen(false); }}>
-          <div className="cmd-dialog surface">
+          <div className="cmd-dialog surface" ref={cmdDialogRef}>
             <div className="cmd-input-row">
               <Search size={16} />
               <input
@@ -1239,7 +1281,7 @@ export default function App() {
 
       {/* Toast notifications */}
       <div className="toast-stack" aria-live="polite" aria-atomic="true">
-        {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.message}</div>)}
+        {toasts.map((t) => <ToastItem key={t.id} toast={t} />)}
       </div>
     </div>
   );

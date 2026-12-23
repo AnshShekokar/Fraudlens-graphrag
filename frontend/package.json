@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "animejs": "^5.1.0",
     "lucide-react": "^0.511.0",
     "motion": "^12.43.0",
     "react": "^19.1.0",

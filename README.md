@@ -34,7 +34,7 @@ flowchart LR
 ## Quickstart
 
 ### One-Click Interactive Dashboard (Windows)
-Double-click `Run_FraudLens.bat` (or run `python -m src.web_app --open`). Your browser opens at `http://127.0.0.1:8765`, serving a pre-built **React + React Bits** (`SpotlightCard`, `DecryptedText`, `CountUp`, `BlurText`, `ShinyText`, `DotGrid`, `Magnet`) console with zero Node runtime required:
+Double-click `Run_FraudLens.bat` (or run `python -m src.web_app --open`). Your browser opens at `http://127.0.0.1:8765`, serving a pre-built **React + React Bits + Anime.js v5** (`SpotlightCard`, `DecryptedText`, `CountUp`, `BlurText`, `ShinyText`, `DotGrid`, `Magnet`, plus `createScope` timelines, SVG gauge/bar sweeps, `onScroll` reveals, and `prefers-reduced-motion` safety) console with zero Node runtime required:
 - **Case Queue & Live Investigator** (master–detail split view with live search/filters, `↑`/`↓` keyboard nav, `Ctrl+K` command palette, radial risk gauge, interactive WebGL2 `DotGrid` graph path, PII/injection highlighting, and 3-mode comparison)
 - **Ablation & Evals** (`CountUp` KPIs, SVG progression & safety charts, saved provider report tabs, failure analysis, and live spot-check card)
 - **System Tests** (parsed pass/fail rows + raw console output)

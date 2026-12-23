@@ -469,7 +469,7 @@ kbd {
 .gauge-track { fill: none; stroke: var(--surface-3); stroke-width: 6.5; }
 .gauge-fill {
   fill: none; stroke: var(--approve); stroke-width: 6.5; stroke-linecap: round;
-  transition: stroke-dashoffset 480ms cubic-bezier(0.22, 1, 0.36, 1), stroke 240ms ease;
+  transition: stroke 240ms ease;
 }
 .gauge-center {
   position: absolute; inset: 0;
@@ -670,7 +670,8 @@ kbd {
 .signal-bars { display: flex; flex-direction: column; gap: 12px; }
 .signal-row { display: grid; grid-template-columns: 150px 1fr 48px; align-items: center; gap: 10px; font-size: 12px; }
 .signal-track { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
-.signal-fill { height: 100%; border-radius: 999px; transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+.signal-fill { height: 100%; border-radius: 999px; transform-origin: 0% 50%; }
+.svg-chart .prog-bar { transform-box: fill-box; transform-origin: 50% 100%; }
 
 /* Data Table */
 .table-card { padding: 18px 20px; margin-bottom: 16px; }
