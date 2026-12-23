@@ -70,7 +70,7 @@ class LLMClient:
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not set. Save it in .env or your environment first.")
-        model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+        model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
