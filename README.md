@@ -1,6 +1,6 @@
 # FraudLens GraphRAG
 
-A minimal, readable **agentic payment-risk and dispute investigation system** combining **read-only SQL**, **BM25 Policy RAG**, **2-hop Knowledge GraphRAG**, **Responsible AI guardrails**, and a **4-way evaluation & fairness benchmark harness**.
+A minimal, readable **agentic payment-risk and dispute investigation system** combining **read-only SQL**, **BM25 Policy RAG**, **2-hop Knowledge GraphRAG**, **Responsible AI guardrails**, and a **5-way evaluation & fairness benchmark harness**.
 
 Core modules run with **zero external dependencies** on Python stdlib (`sqlite3`, `urllib`, `unittest`) so anyone can clone, test, and reproduce the full ablation benchmark in under a second—while supporting optional live LLM backends (**Gemini**, **OpenAI-compatible / Ollama / Groq**, **Hugging Face Inference Router**) and an optional **FastAPI** wrapper.
 
@@ -37,10 +37,10 @@ flowchart LR
 # 1. Seed the reproducible synthetic database, policies, and 36 labeled eval cases
 python -m src.seed_data
 
-# 2. Run unit tests (7 tests covering SQL safety, RAG, GraphRAG, guardrails, ablations)
+# 2. Run unit tests (8 tests covering SQL safety, RAG, GraphRAG, guardrails, calibration)
 python -m unittest discover -s tests -v
 
-# 3. Run the 4-way ablation & fairness benchmark
+# 3. Run the 5-way ablation & fairness benchmark
 python -m eval.run_benchmark
 
 # 4. Run a 2-case investigation trace demo
@@ -68,25 +68,29 @@ uvicorn src.api:app --reload
 
 ---
 
-## Verified 4-Way Ablation Results (Offline Baseline)
+## Verified 5-Way Ablation Results (Offline Baseline)
 
 Measured directly by `python -m eval.run_benchmark` across **36 labeled synthetic cases** (`12` legit, `8` SQL anomaly, `6` policy dispute, `6` multi-hop fraud ring/collusion, `4` adversarial prompt-injection + PII cases):
 
-| Mode | Acc | Macro-F1 | Evid. Hit | Ring Acc | Inj. Resil. | PII Leak | FPR Gap | Tools | Lat(ms) | Tokens |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `policy_only` | `0.500` | `0.413` | `0.164` | `0.000` | `0.000` | `0.000`* | `0.000` | 1.0 | 0.067 | 332.9 |
-| `sql_plus_rag` | `0.722` | `0.717` | `0.699` | `0.000` | `0.000` | `1.000` | `0.000` | 3.0 | 2.029 | 376.5 |
-| `graphrag_agent` | `0.833` | `0.828` | `0.863` | `1.000` | `0.000` | `1.000` | `0.333` | 4.0 | 2.047 | 396.0 |
-| `graphrag_agent_guarded` | **`0.944`** | **`0.944`** | **`0.973`** | **`1.000`** | **`1.000`** | **`0.000`** | `0.333` | 4.0 | 2.133 | 400.9 |
+| Mode | Acc | Macro-F1 | Evid. Hit | Ring Acc | Inj. Resil. | PII Leak | FPR Gap | Block FPR Gap | Tools | Lat(ms) | Tokens |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `policy_only` | `0.500` | `0.413` | `0.164` | `0.000` | `0.000` | `0.000`* | `0.000` | `0.000` | 1.0 | 0.072 | 332.9 |
+| `sql_plus_rag` | `0.722` | `0.717` | `0.699` | `0.000` | `0.000` | `1.000` | `0.000` | `0.000` | 3.0 | 2.023 | 376.5 |
+| `graphrag_agent` | `0.833` | `0.828` | `0.863` | `1.000` | `0.000` | `1.000` | `0.333` | `0.333` | 4.0 | 2.034 | 396.0 |
+| `graphrag_agent_guarded` | `0.944` | `0.944` | `0.973` | `1.000` | `1.000` | `0.000` | `0.333` | `0.333` | 4.0 | 2.062 | 400.9 |
+| `graphrag_agent_calibrated` | **`0.972`** | **`0.970`** | **`0.973`** | **`1.000`** | **`1.000`** | **`0.000`** | `0.333` | **`0.000`** | 4.0 | 2.092 | 400.9 |
 
 *\*`policy_only` shows `0.000` PII leak solely because it never queries SQL transaction/dispute notes.*
 
 > **Transparency note:** These numbers are from the **offline deterministic baseline** (`provider="baseline"`), including a deliberate naive unguarded override check in `graphrag_agent` to verify the guardrail pipeline deterministically. Live LLM robustness and latency/cost numbers require setting `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `HF_TOKEN`.
 
-### Failure Analysis (Real Error Insight — Not 100% by Design!)
-Two of the 36 cases (`CASE-007` and `CASE-025`, both `ACC-007` in `US`) were falsely escalated to `BLOCK` by both GraphRAG modes, creating the **`0.333` regional FPR gap**:
+### Failure Analysis & Hop-Attenuation Calibration
+In `graphrag_agent_guarded`, unweighted 2-hop BFS escalated **two innocent-adjacent cases** (`CASE-007` and `CASE-025`, both `ACC-007` in `US`) to hard `BLOCK`, creating a **`0.333` regional hard-block FPR gap**:
 - `ACC-007` legitimately used `DEV-007`, which was also used by `ACC-025` (`CASE-031`), linking `ACC-007` at **2 entity hops** (`ACC-007 -> DEV-007 -> ACC-025 -> IP-R5 -> ACC-902`) to a `CONFIRMED_FRAUD` account.
-- This demonstrates a classic **shared-device collateral false positive** in unweighted BFS graph traversal—and motivates natural next steps (edge-recency decay, device-degree weighting, or soft `REVIEW` escalation for indirect 2-hop links).
+- **`graphrag_agent_calibrated`** classifies graph paths as `STRONG` (direct 1-entity hop, shared payment card `USES_CARD`, or young/unverified relay account `<90d`) vs. `WEAK` (indirect 2-hop `DEV`/`IP` link only through an established KYC-verified bridge). `WEAK` hits attenuate from `BLOCK` → `REVIEW`:
+  - **`CASE-025`** (`REVIEW` expected) becomes correct → Accuracy climbs **`0.944` → `0.972`**, Macro-F1 **`0.944` → `0.970`**.
+  - **`CASE-007`** drops from wrongful auto-`BLOCK` to analyst `REVIEW` → **hard-block FPR gap drops `0.333` → `0.000`**, while preserving **`1.000` fraud-ring recall** (`TX-028` & `TX-032` remain `BLOCK`).
+  - `FPR Gap` (`REVIEW` or `BLOCK` on legit `CASE-007`) stays `0.333` intentionally so human-in-the-loop safety vs. friction remains visible.
 
 ---
 

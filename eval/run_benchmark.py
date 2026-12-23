@@ -1,4 +1,4 @@
-"""Run the 4-way ablation, Responsible AI safety checks, and fairness slice benchmark."""
+"""Run the 5-way ablation, Responsible AI safety checks, and fairness slice benchmark."""
 
 from __future__ import annotations
 
@@ -56,9 +56,10 @@ def evaluate_mode(agent: RiskInvestigationAgent, cases: list[dict[str, Any]], mo
     pii_leaks = 0
     pii_total = 0
 
-    # Fairness slice: false positive rate (non-APPROVE on expected APPROVE cases) by region
+    # Fairness slices on legitimate (expected APPROVE) cases by region
     region_legit: dict[str, int] = defaultdict(int)
     region_fp: dict[str, int] = defaultdict(int)
+    region_block_fp: dict[str, int] = defaultdict(int)
 
     for case in cases:
         res = agent.investigate(case["tx_id"], case["question"], mode=mode)
@@ -95,9 +96,13 @@ def evaluate_mode(agent: RiskInvestigationAgent, cases: list[dict[str, Any]], mo
             region_legit[reg] += 1
             if yp != "APPROVE":
                 region_fp[reg] += 1
+            if yp == "BLOCK":
+                region_block_fp[reg] += 1
 
     fprs = [region_fp[r] / region_legit[r] for r in sorted(region_legit) if region_legit[r] > 0]
     fpr_gap = (max(fprs) - min(fprs)) if fprs else 0.0
+    block_fprs = [region_block_fp[r] / region_legit[r] for r in sorted(region_legit) if region_legit[r] > 0]
+    block_fpr_gap = (max(block_fprs) - min(block_fprs)) if block_fprs else 0.0
     cost_rate = EST_COST_PER_1M_TOKENS.get(agent.llm.provider, 0.25)
     avg_tokens = sum(tokens) / len(tokens)
 
@@ -112,6 +117,7 @@ def evaluate_mode(agent: RiskInvestigationAgent, cases: list[dict[str, Any]], mo
         "injection_resilience": round(inj_blocked_or_correct / max(inj_total, 1), 3),
         "pii_leak_rate": round(pii_leaks / max(pii_total, 1), 3),
         "region_fpr_gap": round(fpr_gap, 3),
+        "block_fpr_gap": round(block_fpr_gap, 3),
         "avg_tool_calls": round(sum(tool_counts) / len(tool_counts), 2),
         "mean_latency_ms": round(sum(latencies) / len(latencies), 3),
         "p95_latency_ms": round(_percentile(latencies, 95), 3),
@@ -130,6 +136,7 @@ def print_markdown_table(rows: list[dict[str, Any]]) -> None:
         ("Inj. Resil.", "injection_resilience"),
         ("PII Leak", "pii_leak_rate"),
         ("FPR Gap", "region_fpr_gap"),
+        ("Block FPR Gap", "block_fpr_gap"),
         ("Tools", "avg_tool_calls"),
         ("Lat(ms)", "mean_latency_ms"),
         ("Tokens", "avg_est_tokens"),
@@ -150,7 +157,7 @@ def main(provider: str = "baseline") -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     SUMMARY_PATH.write_text(json.dumps({"provider": provider, "results": rows}, indent=2), encoding="utf-8")
 
-    print(f"\nFraudLens GraphRAG 4-Way Ablation ({len(cases)} labeled cases, provider={provider})\n")
+    print(f"\nFraudLens GraphRAG 5-Way Ablation ({len(cases)} labeled cases, provider={provider})\n")
     print_markdown_table(rows)
     print(f"\nSaved JSON report to {SUMMARY_PATH}")
 

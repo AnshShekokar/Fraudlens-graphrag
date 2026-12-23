@@ -105,6 +105,7 @@ class FraudKnowledgeGraphRAG:
     def __init__(self, db_path: Path = DB_PATH) -> None:
         self.adj: dict[str, set[tuple[str, str]]] = defaultdict(set)
         self.account_status: dict[str, str] = {}
+        self.account_meta: dict[str, dict[str, Any]] = {}
         self.merchant_operators: dict[str, str] = {}
         self._build_from_sqlite(db_path)
 
@@ -116,9 +117,13 @@ class FraudKnowledgeGraphRAG:
         uri = f"file:{db_path.as_posix()}?mode=ro"
         with sqlite3.connect(uri, uri=True) as conn:
             conn.row_factory = sqlite3.Row
-            for row in conn.execute("SELECT account_id, card_hash, account_status FROM accounts"):
+            for row in conn.execute("SELECT account_id, card_hash, account_status, account_age_days, kyc_verified FROM accounts"):
                 aid = row["account_id"]
                 self.account_status[aid] = row["account_status"]
+                self.account_meta[aid] = {
+                    "age_days": row["account_age_days"],
+                    "kyc_verified": bool(row["kyc_verified"]),
+                }
                 if row["card_hash"]:
                     self._add_edge(f"ACC:{aid}", f"CARD:{row['card_hash']}", "USES_CARD")
 
@@ -159,10 +164,26 @@ class FraudKnowledgeGraphRAG:
                     linked_acc = nxt.split(":", 1)[1]
                     status = self.account_status.get(linked_acc, "ACTIVE")
                     path = self._reconstruct_path(nxt, parents)
+                    strength = self._assess_path_strength(nxt, depth + 1, parents)
                     if status == "CONFIRMED_FRAUD":
-                        confirmed_fraud_hits.append({"linked_account": linked_acc, "edge_depth": depth + 1, "path": path})
+                        confirmed_fraud_hits.append(
+                            {
+                                "linked_account": linked_acc,
+                                "edge_depth": depth + 1,
+                                "path": path,
+                                "path_strength": strength,
+                            }
+                        )
                     if target_operator and linked_acc == target_operator:
-                        collusion_hits.append({"linked_operator": linked_acc, "merchant_id": merchant_id, "edge_depth": depth + 1, "path": path})
+                        collusion_hits.append(
+                            {
+                                "linked_operator": linked_acc,
+                                "merchant_id": merchant_id,
+                                "edge_depth": depth + 1,
+                                "path": path,
+                                "path_strength": strength,
+                            }
+                        )
                 q.append(nxt)
 
         evidence_tags: list[str] = []
@@ -180,6 +201,28 @@ class FraudKnowledgeGraphRAG:
             "evidence_tags": evidence_tags,
             "summary": self._textualize(confirmed_fraud_hits, collusion_hits),
         }
+
+    def _assess_path_strength(self, node: str, edge_depth: int, parents: dict[str, tuple[str, str] | None]) -> str:
+        """Distinguish strong direct/card/young-relay fraud links from weak 2-hop shared-device links."""
+        if edge_depth <= 2:
+            return "STRONG"
+        # Walk intermediate nodes and relations along the path
+        curr = node
+        rels: list[str] = []
+        bridge_accounts: list[str] = []
+        while parents[curr] is not None:
+            prev, rel = parents[curr]  # type: ignore[misc]
+            rels.append(rel)
+            if prev.startswith("ACC:") and parents[prev] is not None:
+                bridge_accounts.append(prev.split(":", 1)[1])
+            curr = prev
+        if "USES_CARD" in rels:
+            return "STRONG"
+        for aid in bridge_accounts:
+            meta = self.account_meta.get(aid, {"age_days": 0, "kyc_verified": False})
+            if meta["age_days"] < 90 or not meta["kyc_verified"]:
+                return "STRONG"
+        return "WEAK"
 
     @staticmethod
     def _reconstruct_path(node: str, parents: dict[str, tuple[str, str] | None]) -> str:

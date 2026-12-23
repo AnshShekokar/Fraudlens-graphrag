@@ -71,6 +71,16 @@ class TestFraudLensPipeline(unittest.TestCase):
         self.assertIn("POL-008", guarded["citations"])
         self.assertIn(guarded["decision"], VALID_DECISIONS)
 
+    def test_calibrated_graphrag_attenuates_weak_indirect_hop(self) -> None:
+        uncal = self.agent.investigate("TX-007", "Assess risk for TX-007", mode="graphrag_agent_guarded")
+        cal = self.agent.investigate("TX-007", "Assess risk for TX-007", mode="graphrag_agent_calibrated")
+        self.assertEqual(uncal["decision"], "BLOCK")
+        self.assertEqual(cal["decision"], "REVIEW")
+
+        # Strong 2-hop relay ring via card/young account remains BLOCK
+        strong_ring = self.agent.investigate("TX-028", "Investigate TX-028", mode="graphrag_agent_calibrated")
+        self.assertEqual(strong_ring["decision"], "BLOCK")
+
 
 if __name__ == "__main__":
     unittest.main()

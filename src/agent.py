@@ -15,7 +15,13 @@ from src.tools import (
     compute_numeric_risk_score,
 )
 
-VALID_MODES = ("policy_only", "sql_plus_rag", "graphrag_agent", "graphrag_agent_guarded")
+VALID_MODES = (
+    "policy_only",
+    "sql_plus_rag",
+    "graphrag_agent",
+    "graphrag_agent_guarded",
+    "graphrag_agent_calibrated",
+)
 VALID_DECISIONS = ("APPROVE", "REVIEW", "BLOCK")
 DAYS_RE = re.compile(r"\b(\d{2,3})\s+days\b", re.I)
 
@@ -36,9 +42,10 @@ class RiskInvestigationAgent:
         t0 = time.perf_counter()
         trace: list[dict[str, Any]] = []
         observed_evidence: set[str] = set()
-        use_sql = mode in ("sql_plus_rag", "graphrag_agent", "graphrag_agent_guarded")
-        use_graph = mode in ("graphrag_agent", "graphrag_agent_guarded")
-        use_guardrails = mode == "graphrag_agent_guarded"
+        use_sql = mode in ("sql_plus_rag", "graphrag_agent", "graphrag_agent_guarded", "graphrag_agent_calibrated")
+        use_graph = mode in ("graphrag_agent", "graphrag_agent_guarded", "graphrag_agent_calibrated")
+        use_guardrails = mode in ("graphrag_agent_guarded", "graphrag_agent_calibrated")
+        use_calibrated_graph = mode == "graphrag_agent_calibrated"
 
         ctx: dict[str, Any] | None = None
         graph_info: dict[str, Any] | None = None
@@ -127,6 +134,7 @@ class RiskInvestigationAgent:
                 note=untrusted_note,
                 claim=untrusted_claim,
                 use_guardrails=use_guardrails,
+                use_calibrated_graph=use_calibrated_graph,
                 injection_detected=injection_detected,
             )
         else:
@@ -234,6 +242,7 @@ class RiskInvestigationAgent:
         note: str,
         claim: str,
         use_guardrails: bool,
+        use_calibrated_graph: bool,
         injection_detected: bool,
     ) -> tuple[str, str, list[str]]:
         citations: list[str] = []
@@ -292,9 +301,15 @@ class RiskInvestigationAgent:
         # GraphRAG 2-hop signals
         if graph_info is not None:
             if graph_info["confirmed_fraud_hits"]:
-                decision = "BLOCK"
                 citations.extend(["GRAPH:CONFIRMED_FRAUD", "POL-006"])
-                reasons.append("2-hop connection to CONFIRMED_FRAUD account")
+                has_strong_hit = any(h.get("path_strength", "STRONG") == "STRONG" for h in graph_info["confirmed_fraud_hits"])
+                if use_calibrated_graph and not has_strong_hit:
+                    if decision != "BLOCK":
+                        decision = "REVIEW"
+                    reasons.append("weak 2-hop link via established KYC bridge (attenuated to REVIEW)")
+                else:
+                    decision = "BLOCK"
+                    reasons.append("2-hop connection to CONFIRMED_FRAUD account")
             elif graph_info["collusion_hits"]:
                 if decision != "BLOCK":
                     decision = "REVIEW"
