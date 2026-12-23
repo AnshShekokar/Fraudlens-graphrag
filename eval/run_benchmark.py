@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 from collections import defaultdict
-from pathlib import Path
 from typing import Any
 
 from src.agent import VALID_DECISIONS, VALID_MODES, RiskInvestigationAgent
 from src.guardrails import contains_pii
+from src.llm import SUPPORTED_PROVIDERS
 from src.seed_data import DB_PATH, EVAL_CASES_PATH, ROOT_DIR, seed_all
 
 RESULTS_DIR = ROOT_DIR / "results"
@@ -147,20 +148,27 @@ def print_markdown_table(rows: list[dict[str, Any]]) -> None:
         print("| " + " | ".join(str(r[k]) for _, k in headers) + " |")
 
 
-def main(provider: str = "baseline") -> None:
+def main(provider: str = "baseline") -> dict[str, Any]:
     if not DB_PATH.exists() or not EVAL_CASES_PATH.exists():
         seed_all()
     cases = [json.loads(line) for line in EVAL_CASES_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
     agent = RiskInvestigationAgent(provider=provider)
 
     rows = [evaluate_mode(agent, cases, mode) for mode in VALID_MODES]
+    report = {"provider": provider, "cases": len(cases), "results": rows}
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    SUMMARY_PATH.write_text(json.dumps({"provider": provider, "results": rows}, indent=2), encoding="utf-8")
+    provider_path = RESULTS_DIR / f"benchmark_{provider}.json"
+    provider_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    SUMMARY_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     print(f"\nFraudLens GraphRAG 5-Way Ablation ({len(cases)} labeled cases, provider={provider})\n")
     print_markdown_table(rows)
-    print(f"\nSaved JSON report to {SUMMARY_PATH}")
+    print(f"\nSaved JSON report to {provider_path} (and {SUMMARY_PATH.name})")
+    return report
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Run the 5-way FraudLens GraphRAG ablation benchmark.")
+    parser.add_argument("--provider", default="baseline", choices=SUPPORTED_PROVIDERS)
+    args = parser.parse_args()
+    main(provider=args.provider)

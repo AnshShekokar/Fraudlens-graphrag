@@ -1,4 +1,4 @@
-"""Simple, transparent multi-step risk-investigation agent supporting 4 ablation modes."""
+"""Simple, transparent multi-step risk-investigation agent supporting 5 ablation modes."""
 
 from __future__ import annotations
 

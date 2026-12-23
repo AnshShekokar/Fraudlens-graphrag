@@ -45,27 +45,26 @@ Double-click `Run_FraudLens.bat` (or run `python -m src.web_app --open`). Your b
 # 1. Seed the reproducible synthetic database, policies, and 36 labeled eval cases
 python -m src.seed_data
 
-# 2. Run unit tests (8 tests covering SQL safety, RAG, GraphRAG, guardrails, calibration)
+# 2. Run unit tests (14 tests covering SQL safety, RAG, GraphRAG, guardrails, metrics, .env loader, HTTP routes)
 python -m unittest discover -s tests -v
 
-# 3. Run the 5-way ablation & fairness benchmark
-python -m eval.run_benchmark
+# 3. Run the 5-way ablation & fairness benchmark (saves results/benchmark_baseline.json)
+python -m eval.run_benchmark --provider baseline
 
 # 4. Run a 2-case investigation trace demo
 python run_demo.py
 ```
 
 ### Optional: Compare Live Open-Source vs. Commercial LLMs
-Copy `.env.example` to `.env` (never commit `.env`), set your API key/token, and run `eval.run_benchmark.main(provider=...)`:
+`.env` is auto-loaded by both `eval/run_benchmark.py` and the web dashboard (and is gitignored so keys are never committed). Save keys securely with hidden typing in PowerShell:
 
-```bash
-# Example: Gemini (commercial)
-export GEMINI_API_KEY="your-key"
-python -c "from eval.run_benchmark import main; main(provider='gemini')"
+```powershell
+$s = Read-Host "Enter GEMINI_API_KEY (typing hidden)" -AsSecureString
+[IO.File]::AppendAllText(".env", "`nGEMINI_API_KEY=$([Net.NetworkCredential]::new('', $s).Password)`n")
+Remove-Variable s
 
-# Example: Hugging Face Inference Router (open-source model)
-export HF_TOKEN="your-hf-token"
-python -c "from eval.run_benchmark import main; main(provider='huggingface')"
+python -m eval.run_benchmark --provider gemini        # saves results/benchmark_gemini.json
+python -m eval.run_benchmark --provider huggingface   # saves results/benchmark_huggingface.json
 ```
 
 ### Optional: FastAPI Microservice

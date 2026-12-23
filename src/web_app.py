@@ -12,8 +12,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from eval.run_benchmark import evaluate_mode
+from eval.run_benchmark import RESULTS_DIR, evaluate_mode
 from src.agent import VALID_MODES, RiskInvestigationAgent
+from src.llm import SUPPORTED_PROVIDERS, available_providers
 from src.seed_data import DB_PATH, EVAL_CASES_PATH, ROOT_DIR, seed_all
 
 HTML_PAGE = r"""<!doctype html>
@@ -99,8 +100,11 @@ HTML_PAGE = r"""<!doctype html>
         <label style="flex:1;min-width:270px">Transaction / Evaluation Case
           <select id="caseSelect"></select>
         </label>
-        <label style="min-width:220px">Ablation Mode
+        <label style="min-width:200px">Ablation Mode
           <select id="modeSelect"></select>
+        </label>
+        <label style="min-width:165px">Model Backend
+          <select id="providerSelect"></select>
         </label>
         <button class="primary" onclick="runInvestigate()">Investigate</button>
         <button onclick="runCompare()">Compare Key Modes</button>
@@ -191,13 +195,14 @@ HTML_PAGE = r"""<!doctype html>
 <script>
 let CASES = [];
 let MODES = [];
+let PROVIDERS = {};
 
 function showTab(name) {
   for (const t of ['investigator', 'benchmark', 'tests']) {
     document.getElementById('view-' + t).classList.toggle('hidden', t !== name);
     document.getElementById('tab-' + t).classList.toggle('active', t === name);
   }
-  if (name === 'benchmark' && !document.getElementById('benchBody').children.length) runBenchmark();
+  if (name === 'benchmark' && !document.getElementById('benchBody').children.length) loadSavedBenchmark();
 }
 
 function el(tag, attrs = {}, text = null) {
@@ -229,6 +234,16 @@ async function init() {
   ms.value = 'graphrag_agent_calibrated';
   ms.addEventListener('change', runInvestigate);
 
+  PROVIDERS = data.providers || { baseline: true };
+  const ps = document.getElementById('providerSelect');
+  for (const [name, ready] of Object.entries(PROVIDERS)) {
+    const opt = el('option', { value: name }, ready ? `${name} (ready)` : `${name} (needs .env key)`);
+    if (!ready) opt.disabled = true;
+    ps.appendChild(opt);
+  }
+  ps.value = 'baseline';
+  ps.addEventListener('change', runInvestigate);
+
   runInvestigate();
 }
 
@@ -253,11 +268,16 @@ function renderGraphPath(summary) {
 async function runInvestigate() {
   const txId = document.getElementById('caseSelect').value;
   const mode = document.getElementById('modeSelect').value;
+  const provider = document.getElementById('providerSelect').value || 'baseline';
   const c = CASES.find(x => x.tx_id === txId);
   if (!c) return;
   document.getElementById('caseMeta').textContent = `Question: ${c.question}`;
-  const res = await fetch(`/api/investigate?tx_id=${encodeURIComponent(txId)}&mode=${encodeURIComponent(mode)}`);
+  const res = await fetch(`/api/investigate?tx_id=${encodeURIComponent(txId)}&mode=${encodeURIComponent(mode)}&provider=${encodeURIComponent(provider)}`);
   const d = await res.json();
+  if (!res.ok) {
+    document.getElementById('resRationale').textContent = `Error: ${d.error || 'Investigation failed'}`;
+    return;
+  }
 
   const exp = document.getElementById('resExpected');
   exp.textContent = `EXPECTED: ${c.expected_decision}`;
@@ -337,9 +357,7 @@ function renderBars(containerId, rows, key, color, maxVal = 1.0) {
   }
 }
 
-async function runBenchmark() {
-  const res = await fetch('/api/benchmark');
-  const data = await res.json();
+function renderBenchmark(data) {
   const body = document.getElementById('benchBody');
   body.innerHTML = '';
   for (const r of data.results) {
@@ -356,6 +374,24 @@ async function runBenchmark() {
   }
   renderBars('chartAcc', data.results, 'accuracy', '#38bdf8', 1.0);
   renderBars('chartFpr', data.results, 'block_fpr_gap', '#f59e0b', 0.4);
+}
+
+async function loadSavedBenchmark() {
+  const res = await fetch('/api/saved_benchmarks');
+  const data = await res.json();
+  if (data.reports && data.reports.baseline) {
+    renderBenchmark(data.reports.baseline);
+  } else {
+    await runBenchmark();
+  }
+}
+
+async function runBenchmark() {
+  const provider = document.getElementById('providerSelect').value || 'baseline';
+  const res = await fetch(`/api/benchmark?provider=${encodeURIComponent(provider)}`);
+  const data = await res.json();
+  if (!res.ok) { alert(data.error || 'Benchmark failed'); return; }
+  renderBenchmark(data);
 }
 
 async function runTests() {
@@ -409,26 +445,53 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/api/cases":
-            self._send_json({"cases": self.cases, "modes": list(VALID_MODES)})
+            self._send_json({"cases": self.cases, "modes": list(VALID_MODES), "providers": available_providers()})
             return
 
         if parsed.path == "/api/investigate":
             tx_id = qs.get("tx_id", ["TX-028"])[0]
             mode = qs.get("mode", ["graphrag_agent_calibrated"])[0]
+            provider = qs.get("provider", ["baseline"])[0]
             if mode not in VALID_MODES:
                 self._send_json({"error": f"Invalid mode: {mode}"}, status=400)
+                return
+            if provider not in SUPPORTED_PROVIDERS:
+                self._send_json({"error": f"Invalid provider: {provider}"}, status=400)
                 return
             case = self.case_map.get(tx_id)
             if case is None:
                 self._send_json({"error": f"Unknown tx_id: {tx_id}"}, status=404)
                 return
-            result = self.agent.investigate(tx_id, case["question"], mode=mode)
-            self._send_json(result)
+            try:
+                agent = self.agent if provider == "baseline" else RiskInvestigationAgent(provider=provider)
+                result = agent.investigate(tx_id, case["question"], mode=mode)
+                self._send_json(result)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/saved_benchmarks":
+            reports: dict[str, Any] = {}
+            if RESULTS_DIR.exists():
+                for path in sorted(RESULTS_DIR.glob("benchmark_*.json")):
+                    if path.name == "benchmark_summary.json":
+                        continue
+                    key = path.stem.removeprefix("benchmark_")
+                    reports[key] = json.loads(path.read_text(encoding="utf-8"))
+            self._send_json({"reports": reports})
             return
 
         if parsed.path == "/api/benchmark":
-            rows = [evaluate_mode(self.agent, self.cases, mode) for mode in VALID_MODES]
-            self._send_json({"provider": self.agent.llm.provider, "results": rows})
+            provider = qs.get("provider", ["baseline"])[0]
+            if provider not in SUPPORTED_PROVIDERS:
+                self._send_json({"error": f"Invalid provider: {provider}"}, status=400)
+                return
+            try:
+                agent = self.agent if provider == "baseline" else RiskInvestigationAgent(provider=provider)
+                rows = [evaluate_mode(agent, self.cases, mode) for mode in VALID_MODES]
+                self._send_json({"provider": provider, "results": rows})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
             return
 
         if parsed.path == "/api/tests":

@@ -7,6 +7,7 @@ import math
 import re
 import sqlite3
 from collections import Counter, defaultdict, deque
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ class SafeSQLTool:
         if not validate_readonly_sql(sql):
             raise ValueError(f"Blocked unsafe or non-read-only SQL query: {sql}")
         uri = f"file:{self.db_path.as_posix()}?mode=ro"
-        with sqlite3.connect(uri, uri=True) as conn:
+        with closing(sqlite3.connect(uri, uri=True)) as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
@@ -115,7 +116,7 @@ class FraudKnowledgeGraphRAG:
 
     def _build_from_sqlite(self, db_path: Path) -> None:
         uri = f"file:{db_path.as_posix()}?mode=ro"
-        with sqlite3.connect(uri, uri=True) as conn:
+        with closing(sqlite3.connect(uri, uri=True)) as conn:
             conn.row_factory = sqlite3.Row
             for row in conn.execute("SELECT account_id, card_hash, account_status, account_age_days, kyc_verified FROM accounts"):
                 aid = row["account_id"]
