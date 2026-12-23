@@ -151,4 +151,9 @@ class LLMClient:
                     time.sleep(min(2.0 * (2**attempt), 20.0))
                     continue
                 raise RuntimeError(f"LLM HTTP {exc.code}: {err_snippet}") from exc
+            except (urllib.error.URLError, TimeoutError) as exc:
+                if attempt < max_retries:
+                    time.sleep(min(2.0 * (2**attempt), 15.0))
+                    continue
+                raise RuntimeError(f"LLM network error: {exc}") from exc
         raise RuntimeError("LLM request failed after retries.")
