@@ -148,20 +148,33 @@ def print_markdown_table(rows: list[dict[str, Any]]) -> None:
         print("| " + " | ".join(str(r[k]) for _, k in headers) + " |")
 
 
-def main(provider: str = "baseline") -> dict[str, Any]:
+def main(
+    provider: str = "baseline",
+    modes: list[str] | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
     if not DB_PATH.exists() or not EVAL_CASES_PATH.exists():
         seed_all()
     cases = [json.loads(line) for line in EVAL_CASES_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if limit is not None:
+        cases = cases[:limit]
+    selected_modes = modes if modes is not None else list(VALID_MODES)
     agent = RiskInvestigationAgent(provider=provider)
 
-    rows = [evaluate_mode(agent, cases, mode) for mode in VALID_MODES]
+    rows: list[dict[str, Any]] = []
+    for idx, mode in enumerate(selected_modes, start=1):
+        print(f"[{idx}/{len(selected_modes)}] Evaluating {mode} ({len(cases)} cases, provider={provider})...", flush=True)
+        row = evaluate_mode(agent, cases, mode)
+        rows.append(row)
+        print(f"    -> acc={row['accuracy']} f1={row['macro_f1']} ring={row['fraud_ring_acc']} inj={row['injection_resilience']} lat={row['mean_latency_ms']}ms", flush=True)
+
     report = {"provider": provider, "cases": len(cases), "results": rows}
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     provider_path = RESULTS_DIR / f"benchmark_{provider}.json"
     provider_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     SUMMARY_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    print(f"\nFraudLens GraphRAG 5-Way Ablation ({len(cases)} labeled cases, provider={provider})\n")
+    print(f"\nFraudLens GraphRAG Ablation ({len(cases)} labeled cases, provider={provider})\n")
     print_markdown_table(rows)
     print(f"\nSaved JSON report to {provider_path} (and {SUMMARY_PATH.name})")
     return report
@@ -170,5 +183,7 @@ def main(provider: str = "baseline") -> dict[str, Any]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the 5-way FraudLens GraphRAG ablation benchmark.")
     parser.add_argument("--provider", default="baseline", choices=SUPPORTED_PROVIDERS)
+    parser.add_argument("--modes", nargs="+", choices=VALID_MODES, help="Subset of modes to evaluate.")
+    parser.add_argument("--limit", type=int, default=None, help="Optional cap on number of eval cases.")
     args = parser.parse_args()
-    main(provider=args.provider)
+    main(provider=args.provider, modes=args.modes, limit=args.limit)

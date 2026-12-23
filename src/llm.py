@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -69,7 +70,7 @@ class LLMClient:
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not set. Save it in .env or your environment first.")
-        model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+        model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
@@ -137,16 +138,17 @@ class LLMClient:
         return json.loads(text)
 
     @staticmethod
-    def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            err_snippet = exc.read().decode("utf-8", errors="replace")[:300]
-            raise RuntimeError(f"LLM HTTP {exc.code}: {err_snippet}") from exc
+    def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], max_retries: int = 4) -> dict[str, Any]:
+        data = json.dumps(payload).encode("utf-8")
+        for attempt in range(max_retries + 1):
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                err_snippet = exc.read().decode("utf-8", errors="replace")[:300]
+                if exc.code in (429, 500, 502, 503, 504) and attempt < max_retries:
+                    time.sleep(min(2.0 * (2**attempt), 20.0))
+                    continue
+                raise RuntimeError(f"LLM HTTP {exc.code}: {err_snippet}") from exc
+        raise RuntimeError("LLM request failed after retries.")
