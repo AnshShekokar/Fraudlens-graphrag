@@ -14,6 +14,7 @@ data/*.db
 
 # Node dependencies (compiled bundle in src/static/dist is committed for zero-Node runtime)
 frontend/node_modules/
+frontend/dist-pages/
 
 # IDE / OS
 .vscode/

@@ -26,6 +26,14 @@ import Magnet from './components/Magnet.jsx';
 import ShinyText from './components/ShinyText.jsx';
 import SpotlightCard from './components/SpotlightCard.jsx';
 import {
+  IS_STATIC_DEMO,
+  fetchCases,
+  fetchInvestigation,
+  fetchSavedBenchmarks,
+  runBenchmarkApi,
+  runTestsApi,
+} from './lib/api.js';
+import {
   animateRiskGauge,
   pulseElement,
   useAppBootMotion,
@@ -387,10 +395,7 @@ export default function App() {
     setRunning(true);
     setError('');
     try {
-      const url = `/api/investigate?tx_id=${encodeURIComponent(txId)}&mode=${encodeURIComponent(runMode)}&provider=${encodeURIComponent(runProvider)}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Investigation failed.');
+      const data = await fetchInvestigation(txId, runMode, runProvider);
       setResult(data);
     } catch (err) {
       setError(err.message);
@@ -404,10 +409,14 @@ export default function App() {
     setCompareLoading(true);
     const compareModes = ['sql_plus_rag', 'graphrag_agent_guarded', 'graphrag_agent_calibrated'];
     const rows = await Promise.all(
-      compareModes.map((m) =>
-        fetch(`/api/investigate?tx_id=${encodeURIComponent(selectedTx)}&mode=${encodeURIComponent(m)}&provider=${encodeURIComponent(provider)}`)
-          .then(async (r) => ({ mode: m, ok: r.ok, data: await r.json() }))
-      )
+      compareModes.map(async (m) => {
+        try {
+          const data = await fetchInvestigation(selectedTx, m, provider);
+          return { mode: m, ok: true, data };
+        } catch (err) {
+          return { mode: m, ok: false, data: { error: err.message } };
+        }
+      })
     );
     setCompareItems(rows);
     setCompareLoading(false);
@@ -416,12 +425,10 @@ export default function App() {
   const runBenchmark = useCallback(async () => {
     setBenchRunning(true);
     try {
-      const res = await fetch(`/api/benchmark?provider=${encodeURIComponent(provider)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Benchmark failed');
+      const data = await runBenchmarkApi(provider);
       setReports((prev) => ({ ...prev, [provider]: data }));
       setActiveReportKey(provider);
-      addToast(`Benchmark finished (${provider})`);
+      addToast(IS_STATIC_DEMO ? 'Loaded verified offline benchmark snapshot' : `Benchmark finished (${provider})`);
     } catch (err) {
       addToast(err.message, 'err');
     } finally {
@@ -431,8 +438,7 @@ export default function App() {
 
   const loadSavedBenchmarks = useCallback(async () => {
     try {
-      const res = await fetch('/api/saved_benchmarks');
-      const data = await res.json();
+      const data = await fetchSavedBenchmarks();
       const loaded = data.reports || {};
       const keys = Object.keys(loaded);
       if (keys.length === 0) {
@@ -449,8 +455,7 @@ export default function App() {
   const runTests = useCallback(async () => {
     setTestState((prev) => ({ ...prev, status: 'running' }));
     try {
-      const res = await fetch('/api/tests');
-      const data = await res.json();
+      const data = await runTestsApi();
       const out = data.output || '';
       const rows = [];
       for (const line of out.split(/\r?\n/)) {
@@ -495,8 +500,7 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch('/api/cases');
-        const data = await res.json();
+        const data = await fetchCases();
         setCases(data.cases || []);
         setModes(data.modes || []);
         setProviders(data.providers || { baseline: true });
@@ -656,9 +660,9 @@ export default function App() {
             <kbd>Ctrl K</kbd>
           </button>
           <div className="footer-row">
-            <div className="provider-pill" title="Active model backend">
+            <div className="provider-pill" title={IS_STATIC_DEMO ? 'Static demo (run locally for live Gemini & unittest)' : 'Active model backend'}>
               <span className="live-dot" />
-              <span>{provider}</span>
+              <span>{IS_STATIC_DEMO ? 'static demo' : provider}</span>
             </div>
             <button className="icon-btn" type="button" onClick={toggleTheme} aria-label="Toggle color theme" title="Toggle light / dark theme">
               {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}

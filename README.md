@@ -16,6 +16,7 @@
   </p>
 
   <p>
+    <a href="https://anshshekokar.github.io/Fraudlens-graphrag/"><strong>Live Static Demo</strong></a> &bull;
     <a href="#installation--quickstart">Quickstart</a> &bull;
     <a href="#architecture">Architecture</a> &bull;
     <a href="#verified-ablation-results">Benchmarks</a> &bull;
@@ -336,8 +337,12 @@ Remove-Variable s, nl
 
 ---
 
-## Containerization (Optional)
+## Deployment
 
+### Static Demo (GitHub Pages)
+The repository includes a GitHub Actions workflow ([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)) that builds the React console with `VITE_BASE=/Fraudlens-graphrag/` and `VITE_STATIC_DEMO=true`, serving the pre-computed offline snapshots in `frontend/public/demo-data/` (generated via `python -m eval.export_static_demo`). Enable once under **Settings → Pages → Source: GitHub Actions**.
+
+### Optional Containerization
 A [`Dockerfile`](Dockerfile) based on `python:3.12-slim` is included to seed the synthetic database, run the `unittest` suite during build, and execute `python -m eval.run_benchmark` as its default command. *(Not yet built or deployed to any hosted platform in this repository.)*
 
 ```bash

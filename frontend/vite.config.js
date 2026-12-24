@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: '/',
+  base: process.env.VITE_BASE || '/',
   server: {
     port: 5173,
     proxy: {
@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../src/static/dist',
+    outDir: process.env.VITE_OUT_DIR || '../src/static/dist',
     emptyOutDir: true,
     sourcemap: false,
   },

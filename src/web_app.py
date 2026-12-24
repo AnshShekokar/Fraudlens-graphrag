@@ -25,6 +25,7 @@ STATIC_ASSETS: dict[str, tuple[str, str]] = {
     "/static/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/static/app.js": ("app.js", "application/javascript; charset=utf-8"),
     "/static/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/favicon.svg": ("dist/favicon.svg", "image/svg+xml"),
 }
 
 
