@@ -3,7 +3,7 @@
 <div align="center">
 
   <!-- Animated Hero Banner -->
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,48:312e81,100:0891b2&height=180&section=header&text=FraudLens%20GraphRAG&fontSize=42&fontColor=ffffff&fontAlignY=38&desc=Agentic%20Payment-Risk%20%26%20Dispute%20Investigation%20Console&descAlignY=62&descSize=16&animation=fadeIn" width="100%" alt="FraudLens GraphRAG Banner" />
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,48:312e81,100:0891b2&height=180&section=header&text=FraudLens%20GraphRAG&fontSize=42&fontColor=ffffff&fontAlignY=38&desc=Agentic%20Payment-Risk%20and%20Dispute%20Investigation%20Console&descAlignY=62&descSize=16&animation=fadeIn" width="100%" alt="FraudLens GraphRAG Banner" />
 
   <p>
     <img src="src/static/favicon.svg" alt="FraudLens GraphRAG Logo" width="72" height="72" />
@@ -12,7 +12,7 @@
   <!-- Animated Typing Subtitle -->
   <p>
     <a href="https://anshshekokar.github.io/Fraudlens-graphrag/">
-      <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=600&size=18&duration=3200&pause=1000&color=6366F1&center=true&vCenter=true&width=760&height=36&lines=Read-Only+SQLite+%E2%80%A2+Okapi+BM25+Policy+RAG+%E2%80%A2+2-Hop+GraphRAG;Responsible+AI+Guardrails+%E2%80%A2+5-Way+Ablation+%26+Fairness+Evals;Zero-Node-Runtime+React+19+%2B+Anime.js+v5+Console" alt="Read-Only SQLite • Okapi BM25 Policy RAG • 2-Hop GraphRAG" />
+      <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=600&size=16&duration=3200&pause=1000&color=6366F1&center=true&vCenter=true&width=860&height=38&lines=Read-Only+SQLite+%E2%80%A2+Okapi+BM25+Policy+RAG+%E2%80%A2+2-Hop+GraphRAG;Responsible+AI+Guardrails+%E2%80%A2+5-Way+Ablation+%26+Fairness+Evals;Zero-Node-Runtime+React+19+%2B+Anime.js+v5+Console" alt="Read-Only SQLite • Okapi BM25 Policy RAG • 2-Hop GraphRAG" />
     </a>
   </p>
 
